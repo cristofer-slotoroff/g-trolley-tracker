@@ -256,7 +256,9 @@ Newest entry first. The plan and its short progress log live in `docs/APP-STORE-
 
 ## 2026-12-10: SEPTA RFI response finished, PDF ready for Cris to send
 - All nine open items closed in the draft (https://claude.ai/artifact/7sJ8UhNpF7fBkjTsLTg9Qu, rev 24). Firm: Hipnopaideia T&L LLC, admin@hipnopaideia.com. Warranty 12 months. Cost table filled and marked proprietary (figures are in the draft only; this repo is public).
-- Finding 3 now rests on 26 weekdays (Nov 2 to Dec 9, Nov 26 and 27 left out): 93 eastbound passes a day at Broad against 115 planned (81%). The 115 was re-counted in GTFS v202611220. The one-afternoon blame sentence is cut.
+- Finding 3 now rests on 27 weekdays (Nov 2 to Dec 9, Thanksgiving left out): 93 eastbound passes a day at Broad against 115 planned (81%). The 115 was re-counted in GTFS v202611220. The one-afternoon blame sentence is cut.
 - Cris's Google screenshot (Dec 10) is in Attachment A.
 - PDF: `docs/SEPTA-RFI-26-00295-AXJC-Response-Hipnopaideia.pdf`, 6 pages, body 12 point, tables 11.3 point. Not in git: this repo is public and the PDF holds his address and prices.
+- Full recheck 2026-12-10 from raw data: wait table (65 weekdays = Aug 17 to Nov 17 less Labor Day and Oct 21, gaps counted by start time), the eastbound chart, the vehicle figures, 25 short trips all ending by 1:46 PM, and ridership (12,063 a day, Jan to Jun) all reproduce. The shortfall against plan shows in every part of the day (72% to 90%).
+- The draft now names the two products apart: G Trolley Tracker (free web app, Jan 2026, the one Google cites) and Philly Trolleys (paid iPhone app, Aug 2026, push alerts).
 - Due 2026-12-11 4:00 PM EST by email to jcalhoun@septa.org. Cris sends it. No session sends it.
