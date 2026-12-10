@@ -253,3 +253,10 @@ Newest entry first. The plan and its short progress log live in `docs/APP-STORE-
 - Draft response: https://claude.ai/artifact/7sJ8UhNpF7fBkjTsLTg9Qu. Nine open items wait for Cris.
 - The data has three eras; Feb 16 to Aug 15 lost 9.8% of batches. Use Aug 17 onward for wait figures.
 - Full record: `docs/HANDOFF-2026-11-21-SEPTA-RFI.md`.
+
+## 2026-12-10: SEPTA RFI response finished, PDF ready for Cris to send
+- All nine open items closed in the draft (https://claude.ai/artifact/7sJ8UhNpF7fBkjTsLTg9Qu, rev 24). Firm: Hipnopaideia T&L LLC, admin@hipnopaideia.com. Warranty 12 months. Cost table filled and marked proprietary (figures are in the draft only; this repo is public).
+- Finding 3 now rests on 26 weekdays (Nov 2 to Dec 9, Nov 26 and 27 left out): 93 eastbound passes a day at Broad against 115 planned (81%). The 115 was re-counted in GTFS v202611220. The one-afternoon blame sentence is cut.
+- Cris's Google screenshot (Dec 10) is in Attachment A.
+- PDF: `docs/SEPTA-RFI-26-00295-AXJC-Response-Hipnopaideia.pdf`, 6 pages, body 12 point, tables 11.3 point. Not in git: this repo is public and the PDF holds his address and prices.
+- Due 2026-12-11 4:00 PM EST by email to jcalhoun@septa.org. Cris sends it. No session sends it.
