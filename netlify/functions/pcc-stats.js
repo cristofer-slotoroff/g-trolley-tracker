@@ -57,38 +57,41 @@ export const handler = async (event) => {
         // Fetch the most recent 1000 PCC observations (descending = newest first).
         // This ensures today's data is always included. It covers only about 3 service days, so it
         // is used for today and nothing else; patterns come from the samples and the views below.
-        const { data: observations, error } = await supabase
+        // Every query starts at once and is collected below: one after another took too long.
+        const observationsQuery = supabase
             .from('pcc_observations')
             .select('observed_at, vehicle_id, direction, next_stop_sequence')
             .or('vehicle_type.eq.pcc,vehicle_type.is.null')
             .order('observed_at', { ascending: false })
             .limit(1000);
 
-        if (error) throw error;
-
         // Every 5-minute sample with a trolley out in the last 90 days, for the hourly pattern.
-        const samples = await fetchTrolleySamples(new Date(now - PATTERN_DAYS * 24 * 60 * 60 * 1000));
+        const samplesQuery = fetchTrolleySamples(new Date(now - PATTERN_DAYS * 24 * 60 * 60 * 1000));
 
         // Query ALL daily summaries (lightweight - one row per day) for all-time stats
-        const { data: dailySummaries, error: summaryError } = await supabase
+        const summariesQuery = supabase
             .from('pcc_daily_summaries')
             .select('summary_date, vehicle_ids, total_observations, peak_concurrent_vehicles, first_observation_time, last_observation_time, eastbound_observations, westbound_observations')
             .order('summary_date', { ascending: true });
 
-        if (summaryError) {
-            console.error('Daily summaries query error:', summaryError);
-        }
-
         // All-time analytics views (created via supabase/analytics-views.sql).
         // Small row counts: one per vehicle / per service day. Errors are
         // non-fatal: frontend hides All-Time Stats and falls back to estimates.
-        const [vehicleViewRes, dailyTripsRes, shareRes] = await Promise.all([
+        const [observationsRes, samples, summariesRes, vehicleViewRes, dailyTripsRes, shareRes] = await Promise.all([
+            observationsQuery,
+            samplesQuery,
+            summariesQuery,
             supabase.from('vehicle_alltime_stats').select('*'),
             supabase.from('daily_trip_stats').select('*')
                 .order('service_date', { ascending: true }).limit(1000),
             supabase.from('daily_trolley_share').select('*')
                 .gte('service_date', '2026-02-01').limit(1000)
         ]);
+        const { data: observations, error } = observationsRes;
+        if (error) throw error;
+        const { data: dailySummaries, error: summaryError } = summariesRes;
+        if (summaryError) console.error('Daily summaries query error:', summaryError);
+
         const viewData = {
             vehicles: vehicleViewRes.error ? null : vehicleViewRes.data,
             dailyTrips: dailyTripsRes.error ? null : dailyTripsRes.data,
@@ -133,12 +136,19 @@ export const handler = async (event) => {
     }
 };
 
+// Built once: making a formatter for each of 9,000 rows is slow.
+const easternDate = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const easternHour = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    hour: 'numeric', hour12: false
+});
+
 function toEasternDateKey(dateObj) {
     // Reliable Eastern time date key extraction
-    const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/New_York',
-        year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(dateObj);
+    const parts = easternDate.formatToParts(dateObj);
     const y = parts.find(p => p.type === 'year').value;
     const m = parts.find(p => p.type === 'month').value;
     const d = parts.find(p => p.type === 'day').value;
@@ -146,10 +156,7 @@ function toEasternDateKey(dateObj) {
 }
 
 function toEasternHour(dateObj) {
-    const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/New_York',
-        hour: 'numeric', hour12: false
-    }).formatToParts(dateObj);
+    const parts = easternHour.formatToParts(dateObj);
     return parseInt(parts.find(p => p.type === 'hour').value) % 24;
 }
 
