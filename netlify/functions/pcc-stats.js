@@ -8,6 +8,36 @@ const supabase = createClient(
     process.env.SUPABASE_SERVICE_KEY
 );
 
+const PATTERN_DAYS = 90;
+const PAGE = 1000; // Supabase returns at most 1000 rows per request
+const SAMPLES_PER_HOUR = 12; // the tracker looks every 5 minutes
+
+// About 9,000 rows, so 9 or 10 pages. The first page brings the total; the rest load together.
+async function fetchTrolleySamples(since) {
+    const page = (from, options) => supabase
+        .from('pcc_samples')
+        .select('sampled_at, pcc_count', options)
+        .gt('pcc_count', 0)
+        .gte('sampled_at', since.toISOString())
+        .order('sampled_at', { ascending: true })
+        .range(from, from + PAGE - 1);
+
+    const first = await page(0, { count: 'exact' });
+    if (first.error) {
+        console.error('Samples query error:', first.error);
+        return [];
+    }
+    const starts = [];
+    for (let from = PAGE; from < (first.count || 0); from += PAGE) starts.push(from);
+    const rest = await Promise.all(starts.map(from => page(from)));
+    const failed = rest.find(r => r.error);
+    if (failed) {
+        console.error('Samples page error:', failed.error);
+        return []; // a partial pattern would be wrong without saying so
+    }
+    return [first, ...rest].flatMap(r => r.data || []);
+}
+
 export const handler = async (event) => {
     // CORS headers
     const headers = {
@@ -22,11 +52,11 @@ export const handler = async (event) => {
 
     try {
         const now = new Date();
-        const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
 
         // Supabase caps at 1000 rows per request regardless of .limit().
         // Fetch the most recent 1000 PCC observations (descending = newest first).
-        // This ensures today's data is always included.
+        // This ensures today's data is always included. It covers only about 3 service days, so it
+        // is used for today and nothing else; patterns come from the samples and the views below.
         const { data: observations, error } = await supabase
             .from('pcc_observations')
             .select('observed_at, vehicle_id, direction, next_stop_sequence')
@@ -36,18 +66,8 @@ export const handler = async (event) => {
 
         if (error) throw error;
 
-        // Get recent samples (last 7 days to stay within 1000 row cap)
-        // ~288 samples/day × 7 = ~2016, but capped at 1000 = ~3.5 days
-        const { data: samples, error: samplesError } = await supabase
-            .from('pcc_samples')
-            .select('sampled_at, pcc_count, vehicle_ids')
-            .gte('sampled_at', sevenDaysAgo)
-            .order('sampled_at', { ascending: false })
-            .limit(1000);
-
-        if (samplesError) {
-            console.error('Samples query error:', samplesError);
-        }
+        // Every 5-minute sample with a trolley out in the last 90 days, for the hourly pattern.
+        const samples = await fetchTrolleySamples(new Date(now - PATTERN_DAYS * 24 * 60 * 60 * 1000));
 
         // Query ALL daily summaries (lightweight - one row per day) for all-time stats
         const { data: dailySummaries, error: summaryError } = await supabase
@@ -301,25 +321,20 @@ function processObservations(observations, samples, dailySummaries, viewData = {
     // Process samples for concurrency data
     // ============================================================
     const concurrencyByHour = {};
+    const patternDates = new Set();
     let peakConcurrentSamples = 0;
 
     for (const sample of samples) {
-        if (sample.pcc_count > 0) {
-            const date = new Date(sample.sampled_at);
-            const hour = toEasternHour(date);
+        const date = new Date(sample.sampled_at);
+        const hour = toEasternHour(date);
+        patternDates.add(toEasternDateKey(date));
 
-            if (!concurrencyByHour[hour]) {
-                concurrencyByHour[hour] = { maxCount: 0, totalCount: 0, sampleCount: 0 };
-            }
-            concurrencyByHour[hour].maxCount = Math.max(concurrencyByHour[hour].maxCount, sample.pcc_count);
-            concurrencyByHour[hour].totalCount += sample.pcc_count;
-            concurrencyByHour[hour].sampleCount++;
-
-            if (sample.pcc_count > peakConcurrentSamples) {
-                peakConcurrentSamples = sample.pcc_count;
-            }
-        }
+        if (!concurrencyByHour[hour]) concurrencyByHour[hour] = { maxCount: 0, totalCount: 0 };
+        concurrencyByHour[hour].maxCount = Math.max(concurrencyByHour[hour].maxCount, sample.pcc_count);
+        concurrencyByHour[hour].totalCount += sample.pcc_count;
+        peakConcurrentSamples = Math.max(peakConcurrentSamples, sample.pcc_count);
     }
+    const patternServiceDays = patternDates.size;
 
     // All-time peak concurrent from daily summaries (more reliable)
     const allTimePeakConcurrent = dailySummaries.length > 0
@@ -327,18 +342,14 @@ function processObservations(observations, samples, dailySummaries, viewData = {
         : peakConcurrentSamples;
 
     // ============================================================
-    // Typical hours (service-days only)
+    // Typical hours: the middle first sighting and the middle last sighting, every day on record
     // ============================================================
-    const serviceDays = Object.keys(byDate);
-    const numServiceDays = serviceDays.length;
-
-    const activeHours = Object.entries(byHour)
-        .filter(([_, data]) => data.count > observations.length * 0.02)
-        .map(([hour, _]) => parseInt(hour))
-        .sort((a, b) => a - b);
-
-    const firstHour = activeHours.length > 0 ? activeHours[0] : null;
-    const lastHour = activeHours.length > 0 ? activeHours[activeHours.length - 1] : null;
+    const numServiceDays = Object.keys(byDate).length;
+    const serviceSummaries = dailySummaries.filter(d => d.total_observations > 0);
+    const firstMinutes = median(serviceSummaries.map(d => minutesOfDay(d.first_observation_time)));
+    const lastMinutes = median(serviceSummaries.map(d => minutesOfDay(d.last_observation_time)));
+    const firstHour = firstMinutes === null ? null : Math.round(firstMinutes / 60);
+    const lastHour = lastMinutes === null ? null : Math.round(lastMinutes / 60);
 
     // ============================================================
     // Hourly pattern (service-days only averages)
@@ -352,7 +363,7 @@ function processObservations(observations, samples, dailySummaries, viewData = {
             label: formatHour(h),
             totalObs: data?.count || 0,
             avgVehicles: daysActive > 0
-                ? Math.round((data.count / daysActive) * 10) / 10
+                ? Math.round((data.count / (SAMPLES_PER_HOUR * daysActive)) * 10) / 10
                 : 0,
             daysActive
         });
@@ -368,8 +379,9 @@ function processObservations(observations, samples, dailySummaries, viewData = {
             hour: h,
             label: formatHour(h),
             maxConcurrent: data?.maxCount || 0,
-            avgConcurrent: data?.sampleCount > 0
-                ? Math.round((data.totalCount / data.sampleCount) * 10) / 10
+            // Samples with no trolley out count as zero, so this is the true average for a service day
+            avgConcurrent: data && patternServiceDays > 0
+                ? Math.round((data.totalCount / (SAMPLES_PER_HOUR * patternServiceDays)) * 10) / 10
                 : 0
         });
     }
@@ -438,37 +450,21 @@ function processObservations(observations, samples, dailySummaries, viewData = {
     // ============================================================
     // Best day/time to catch a trolley
     // ============================================================
-    // Best day: day of week with highest observation rate per service-day
-    let bestDow = 0;
-    let bestDowRate = 0;
-    for (let dow = 0; dow < 7; dow++) {
-        const dowServiceDays = serviceDaysByDow[dow].size;
-        if (dowServiceDays > 0) {
-            const rate = byDayOfWeek[dow] / dowServiceDays;
-            if (rate > bestDowRate) {
-                bestDowRate = rate;
-                bestDow = dow;
-            }
-        }
-    }
+    // Best day: most trolley trips per calendar day since tracking began, days without service
+    // counted as zero. Weekdays run close to even, so a single weekday is named only when it
+    // clearly beats the others.
+    const bestDay = pickBestDay(viewData.dailyTrips, todayKey, dayNames);
 
-    // Best hour range: consecutive hours with highest average activity
-    let bestStartHour = firstHour || 9;
-    let bestEndHour = lastHour || 15;
-    // Find the peak window: hours with above-median activity
-    const hourlyAvgs = hourlyPatternServiceDays
-        .filter(h => h.avgVehicles > 0)
-        .sort((a, b) => b.avgVehicles - a.avgVehicles);
-    if (hourlyAvgs.length > 0) {
-        const threshold = hourlyAvgs[0].avgVehicles * 0.5;
-        const peakHours = hourlyPatternServiceDays
-            .filter(h => h.avgVehicles >= threshold)
-            .map(h => h.hour)
-            .sort((a, b) => a - b);
-        if (peakHours.length > 0) {
-            bestStartHour = peakHours[0];
-            bestEndHour = peakHours[peakHours.length - 1];
-        }
+    // Best hours: the unbroken stretch around the busiest hour with at least 80% of its trolleys
+    const hourAverages = concurrencyPattern.map(h => h.avgConcurrent);
+    const busiest = Math.max(...hourAverages);
+    let bestHourRange = null;
+    if (busiest > 0) {
+        let from = hourAverages.indexOf(busiest);
+        let to = from;
+        while (from > 0 && hourAverages[from - 1] >= busiest * 0.8) from--;
+        while (to < 23 && hourAverages[to + 1] >= busiest * 0.8) to++;
+        bestHourRange = `${formatHour(from)} to ${formatHour(to + 1)}`;
     }
 
     // ============================================================
@@ -509,6 +505,7 @@ function processObservations(observations, samples, dailySummaries, viewData = {
     // ============================================================
     const recentDays = [];
 
+    const tripRowByDate = Object.fromEntries((viewData.dailyTrips || []).map(row => [row.service_date, row]));
     const summaryByDate = {};
     for (const s of dailySummaries) {
         summaryByDate[s.summary_date] = s;
@@ -556,6 +553,20 @@ function processObservations(observations, samples, dailySummaries, viewData = {
                 wbTrips: trips.wbTrips,
                 totalTrips: trips.totalTrips
             });
+        } else if (tripRowByDate[dateKey]) {
+            // The nightly summary missed this day, but the records show service
+            const row = tripRowByDate[dateKey];
+            recentDays.push({
+                date: dateKey,
+                isToday: false,
+                observations: row.total_trips || 1,
+                vehicles: row.vehicle_ids || [],
+                firstSeen: null,
+                lastSeen: null,
+                ebTrips: row.eb_trips,
+                wbTrips: row.wb_trips,
+                totalTrips: row.total_trips
+            });
         } else {
             recentDays.push({
                 date: dateKey,
@@ -574,9 +585,10 @@ function processObservations(observations, samples, dailySummaries, viewData = {
     // ============================================================
     // Days tracked: all-time service days + today if service
     // ============================================================
-    const allTimeDaysWithService = dailySummaries.filter(s => s.total_observations > 0).length;
-    const todayHasService = todayVehicles.size > 0;
-    const totalDaysTracked = allTimeDaysWithService + (todayHasService ? 1 : 0);
+    const serviceDates = new Set(serviceSummaries.map(d => d.summary_date));
+    for (const row of viewData.dailyTrips || []) serviceDates.add(row.service_date);
+    if (todayVehicles.size > 0) serviceDates.add(todayKey);
+    const totalDaysTracked = serviceDates.size;
 
     // ============================================================
     // Direction stats (all-time from 30-day observations)
@@ -663,7 +675,7 @@ function processObservations(observations, samples, dailySummaries, viewData = {
         typicalStartHour: firstHour,
         typicalEndHour: lastHour,
         typicalHoursFormatted: firstHour !== null
-            ? `${formatHour(firstHour)} to ${formatHour(lastHour + 1)}` : 'No data yet',
+            ? `${formatHour(firstHour)} to ${formatHour(lastHour)}` : 'No data yet',
         peakConcurrent: allTimePeakConcurrent,
         vehicleStats: Object.entries(byVehicle)
             .map(([id, data]) => ({
@@ -680,13 +692,50 @@ function processObservations(observations, samples, dailySummaries, viewData = {
         concurrencyPattern,
         todayData,
         sameDayHistory,
-        bestDay: dayNames[bestDow],
-        bestHourRange: `${formatHour(bestStartHour)} to ${formatHour(bestEndHour + 1)}`,
+        bestDay,
+        bestHourRange,
+        patternServiceDays,
         totalEbObservations: totalEbObs,
         totalWbObservations: totalWbObs,
         recentDays,
         lastUpdated: new Date().toISOString()
     };
+}
+
+// "05:50:13" -> 350. A trolley still out after midnight belongs to the evening before.
+function minutesOfDay(time) {
+    if (!time) return null;
+    const [h, m] = time.split(':').map(Number);
+    const hour = h % 24;
+    return (hour < 4 ? hour + 24 : hour) * 60 + m;
+}
+
+function median(values) {
+    const sorted = values.filter(v => v !== null).sort((a, b) => a - b);
+    if (sorted.length === 0) return null;
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function pickBestDay(dailyTrips, todayKey, dayNames) {
+    const past = (dailyTrips || []).filter(row => row.service_date < todayKey);
+    if (past.length === 0) return null;
+
+    const trips = Array(7).fill(0);
+    for (const row of past) trips[new Date(row.service_date + 'T12:00:00Z').getUTCDay()] += row.total_trips;
+
+    const calendarDays = Array(7).fill(0);
+    const end = new Date(todayKey + 'T12:00:00Z');
+    for (let d = new Date(past[0].service_date + 'T12:00:00Z'); d < end; d.setUTCDate(d.getUTCDate() + 1)) {
+        calendarDays[d.getUTCDay()]++;
+    }
+
+    const rate = trips.map((t, i) => (calendarDays[i] ? t / calendarDays[i] : 0));
+    const best = Math.max(...rate);
+    const weekdays = rate.slice(1, 6);
+    const weekend = [rate[0], rate[6]];
+    if (Math.min(...weekdays) >= best * 0.75 && Math.max(...weekend) < Math.min(...weekdays)) return 'Weekdays';
+    return dayNames[rate.indexOf(best)];
 }
 
 function formatHour(hour) {

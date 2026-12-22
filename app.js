@@ -14,7 +14,9 @@ const FUNCTIONS_BASE = IS_NATIVE ? `${WEB_ORIGIN}/.netlify/functions` : '/.netli
 const CONFIG = {
     API_BASE: `${FUNCTIONS_BASE}/septa-proxy`,
     REFRESH_INTERVAL: 60000,
-    MINUTES_PER_STOP: 1.5,
+    // Measured from the tracker's own records, 45 days to 2026-12-22 (was a 1.5 guess, which ran 9 min late).
+    MINUTES_PER_STOP: 1.07,
+    TURNAROUND_MINUTES: 10,
     ESTIMATED_HEADWAY: 15
 };
 
@@ -1264,6 +1266,19 @@ function getNextTrolleyAtPickup(pickupName, trolleyData) {
     return bestEta !== null ? { eta: bestEta, trolley: bestTrolley } : null;
 }
 
+// T1 ride to Lancaster-Girard, from the SEPTA timetable in t_line_gtfs_data.js. Outbound cars stop
+// there at 48th St (290), inbound cars at Girard Av (277).
+function t1MinutesToLancasterGirard(stationData, direction) {
+    const side = direction.toLowerCase();
+    const lookup = typeof T_LINE_STOP_LOOKUP === 'undefined' ? {} : T_LINE_STOP_LOOKUP;
+    const here = lookup[`T1_${stationData?.stopId}`]?.[side];
+    const there = lookup[side === 'inbound' ? 'T1_277' : 'T1_290']?.[side];
+    if (here && there && here.cumulative_sec < there.cumulative_sec) {
+        return Math.round((there.cumulative_sec - here.cumulative_sec) / 60);
+    }
+    return stationData?.stopsToLancaster != null ? stationData.stopsToLancaster * 2 : 10;
+}
+
 // Calculate route options from origin station to G pickup points
 async function calculateRouteOptions(originStation, trolleyData) {
     const station = STATIONS[originStation];
@@ -1273,10 +1288,15 @@ async function calculateRouteOptions(originStation, trolleyData) {
     const now = new Date();
 
     // Handle different station types
-    if (station.type === 'metro_G') {
-        // Already on G line - show all approaching trolleys with directions
+    if (station.type === 'metro_G' || station.stationData?.gPickup) {
+        // Already at a G stop, or at a station right beside one (Girard on the B, Lancaster-Girard
+        // on the T1): at most a short walk, then one option for each vehicle that can be caught.
         const pickup = station.stationData?.gPickup || originStation;
-        const allTrolleys = await getTrolleysForPickup(pickup, trolleyData);
+        const walkTime = station.stationData?.walkTime || 0;
+        const steps = walkTime > 0
+            ? [{ type: 'walk', description: `Walk to ${pickup} on G line`, departTime: '~' + formatTime(now), time: walkTime }]
+            : [{ type: 'wait', description: 'Wait for G trolley', time: 0 }];
+        const allTrolleys = (await getTrolleysForPickup(pickup, trolleyData)).filter(t => t.etaToPickup >= walkTime);
 
         if (allTrolleys.length > 0) {
             // Create an option for each trolley
@@ -1284,27 +1304,28 @@ async function calculateRouteOptions(originStation, trolleyData) {
                 const arrivalTime = new Date(now.getTime() + trolley.etaToPickup * 60000);
                 options.push({
                     gPickup: pickup,
-                    steps: [{ type: 'wait', description: 'Wait for G trolley', time: 0 }],
+                    steps,
                     travelTime: 0,
-                    walkTime: 0,
-                    trolleyWait: trolley.etaToPickup,
+                    walkTime,
+                    trolleyWait: trolley.etaToPickup - walkTime,
                     totalTime: trolley.etaToPickup,
-                    minutesToPickup: 0,
+                    minutesToPickup: walkTime,
                     trolleyVehicle: trolley.vehicle,
                     trolleyDirection: trolley.arrivalDirection || trolley.direction,
-                    trolleyArrivalTime: arrivalTime
+                    trolleyArrivalTime: arrivalTime,
+                    trolleyIsPCC: trolley.isPCC
                 });
             }
         } else {
             // No trolleys approaching - show estimated wait
             options.push({
                 gPickup: pickup,
-                steps: [{ type: 'wait', description: 'Wait for G trolley', time: 0 }],
+                steps,
                 travelTime: 0,
-                walkTime: 0,
+                walkTime,
                 trolleyWait: CONFIG.ESTIMATED_HEADWAY,
-                totalTime: CONFIG.ESTIMATED_HEADWAY,
-                minutesToPickup: 0
+                totalTime: walkTime + CONFIG.ESTIMATED_HEADWAY,
+                minutesToPickup: walkTime
             });
         }
     } else if (station.type === 'metro_B') {
@@ -1333,7 +1354,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             for (const trolley of pickupTrolleys) {
                 const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                if (waitForThisTrolley >= -2) {
+                if (waitForThisTrolley >= 0) {
                     if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1352,7 +1373,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         direction: directionText,
                         description: `Take B ${directionText} to Broad-Girard (B1 local or B3 express)`,
                         departTime: '~' + departTimeFormatted,
-                        time: waitTime + travelTime,
+                        time: travelTime,
                         fromStation: originStation,
                         toStation: 'Broad-Girard',
                         travelTimeMin: travelTime,
@@ -1382,26 +1403,13 @@ async function calculateRouteOptions(originStation, trolleyData) {
         // Route 2: B → City Hall → L → Front-Girard
         // Route 3: B → City Hall → T1 → Lancaster-Girard
         // These routes use City Hall as transfer point
-        // B line travel times from stations to City Hall (from SEPTA schedule)
-        const bTimesToCityHallNorth = {
-            // Southbound stations (north of City Hall, going south)
-            'Fern Rock TC': 18, 'Olney TC': 15, 'Logan TC': 13,
-            'Wyoming': 11, 'Hunting Park': 10, 'Erie': 8,
-            'North Philadelphia (BSL)': 6, 'Susquehanna-Dauphin': 5,
-            'Cecil B. Moore': 3, 'Broad-Girard (BSL)': 2
-        };
-        const bTimesToCityHallSouth = {
-            // Northbound stations (south of City Hall, going north)
-            'AT&T (BSL)': 15, 'NRG (BSL)': 14, 'Pattison': 13, 'Oregon': 11,
-            'Snyder': 9, 'Tasker-Morris': 8, 'Ellsworth-Federal': 7,
-            'Lombard-South': 5, 'Walnut-Locust': 3, 'City Hall (BSL)': 0
-        };
+        const B_GIRARD_TO_CITY_HALL = 7; // minutes, from the same SEPTA schedule as travelTimeToGirard
         const stationName = stationData?.name || originStation;
 
         // For southbound stations (north of Broad-Girard), City Hall is BEFORE Broad-Girard
         // so these transfer routes are natural alternatives
         if (direction === 'southbound') {
-            const bToCityHall = bTimesToCityHallNorth[stationName] ?? 8;
+            const bToCityHall = (stationData?.travelTimeToGirard ?? 10) + B_GIRARD_TO_CITY_HALL;
             const lWaitB = getMetroFrequency('L');
             const lToGirardB = 10; // City Hall to Front-Girard on L eastbound
             const lWalkTimeB = 5;
@@ -1419,7 +1427,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1438,7 +1446,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                             direction: 'southbound',
                             description: 'Take B southbound to City Hall (B1 local or B3 express)',
                             departTime: '~' + departTimeFormatted,
-                            time: waitTime + bToCityHall,
+                            time: bToCityHall,
                             fromStation: originStation,
                             toStation: 'City Hall',
                             isScheduled: false
@@ -1469,7 +1477,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             // Route 3: B → City Hall → T1 → Lancaster-Girard
             const t1WaitB = getMetroFrequency('T');
-            const t1ToLancasterB = 12; // City Hall area to Lancaster-Girard on T1
+            const t1ToLancasterB = 20; // 15th St/City Hall to Lancaster-Girard on T1 (SEPTA timetable)
             const t1WalkTimeB = 2;
 
             for (let departureNum = 0; departureNum < 2; departureNum++) {
@@ -1485,7 +1493,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1504,7 +1512,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                             direction: 'southbound',
                             description: 'Take B southbound to City Hall (B1 local or B3 express)',
                             departTime: '~' + departTimeFormatted,
-                            time: waitTime + bToCityHall,
+                            time: bToCityHall,
                             fromStation: originStation,
                             toStation: 'City Hall',
                             isScheduled: false
@@ -1537,10 +1545,9 @@ async function calculateRouteOptions(originStation, trolleyData) {
         // For northbound stations (south of Broad-Girard), they pass Broad-Girard to reach City Hall
         // Only useful if trolleys at Front-Girard or Lancaster-Girard are coming much sooner
         if (direction === 'northbound') {
-            const bToCityHallNorthbound = bTimesToCityHallSouth[stationName] ?? 8;
-            const travelTimeToGirard = stationData?.travelTimeToGirard ?? 10;
-            // Time from station to City Hall = time to Broad-Girard + 2 min (Girard to City Hall)
-            const bToCityHall = travelTimeToGirard + 2;
+            const cityHallOffset = (stationData?.travelTimeToGirard ?? 10) - B_GIRARD_TO_CITY_HALL;
+            const bToCityHall = Math.abs(cityHallOffset);
+            const directionToCityHall = cityHallOffset < 0 ? 'southbound' : 'northbound';
             const lWaitB = getMetroFrequency('L');
             const lToGirardB = 10; // City Hall to Front-Girard on L eastbound
             const lWalkTimeB = 5;
@@ -1558,7 +1565,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1574,10 +1581,10 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         {
                             type: 'metro',
                             line: 'B',
-                            direction: 'northbound',
-                            description: 'Take B northbound to City Hall (B1 local or B3 express)',
+                            direction: directionToCityHall,
+                            description: `Take B ${directionToCityHall} to City Hall (B1 local or B3 express)`,
                             departTime: '~' + departTimeFormatted,
-                            time: waitTime + bToCityHall,
+                            time: bToCityHall,
                             fromStation: originStation,
                             toStation: 'City Hall',
                             isScheduled: false
@@ -1608,7 +1615,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             // Route 3: B → City Hall → T1 → Lancaster-Girard
             const t1WaitB = getMetroFrequency('T');
-            const t1ToLancasterB = 12; // City Hall area to Lancaster-Girard on T1
+            const t1ToLancasterB = 20; // 15th St/City Hall to Lancaster-Girard on T1 (SEPTA timetable)
             const t1WalkTimeB = 2;
 
             for (let departureNum = 0; departureNum < 2; departureNum++) {
@@ -1624,7 +1631,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1640,10 +1647,10 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         {
                             type: 'metro',
                             line: 'B',
-                            direction: 'northbound',
-                            description: 'Take B northbound to City Hall (B1 local or B3 express)',
+                            direction: directionToCityHall,
+                            description: `Take B ${directionToCityHall} to City Hall (B1 local or B3 express)`,
                             departTime: '~' + departTimeFormatted,
-                            time: waitTime + bToCityHall,
+                            time: bToCityHall,
                             fromStation: originStation,
                             toStation: 'City Hall',
                             isScheduled: false
@@ -1719,7 +1726,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             for (const trolley of pickupTrolleys) {
                 const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                if (waitForThisTrolley >= -2) {
+                if (waitForThisTrolley >= 0) {
                     if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1743,7 +1750,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         direction: directionText,
                         description: `Take L ${directionText} to Front-Girard`,
                         departTime: '~' + departTimeFormatted,
-                        time: waitTime + travelTime,
+                        time: travelTime,
                         fromStation: originStation,
                         toStation: 'Front-Girard',
                         travelTimeMin: travelTime,
@@ -1806,7 +1813,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1825,7 +1832,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                             direction: directionToCityHall,
                             description: `Take L ${directionToCityHall} to City Hall`,
                             departTime: '~' + departTimeFormatted,
-                            time: waitTime + lToCityHall,
+                            time: lToCityHall,
                             fromStation: originStation,
                             toStation: 'City Hall',
                             numStops: stopsToCityHall[stationName] || 0,
@@ -1877,7 +1884,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
         // Only add this route if we have travel time data for this station
         if (lTo30th !== undefined) {
             const t1Wait = getMetroFrequency('T');
-            const t1ToLancaster = 12; // 30th St to Lancaster-Girard on T1 (5 stops × ~2.5 min)
+            const t1ToLancaster = 14; // 30th St to Lancaster-Girard on T1 (SEPTA timetable)
             const t1WalkTime = 2;
 
             // Determine direction to 30th St based on station position
@@ -1901,7 +1908,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1920,7 +1927,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                             direction: directionTo30th,
                             description: `Take L ${directionTo30th} to 30th Street`,
                             departTime: '~' + departTimeFormatted,
-                            time: waitTime + lTo30th,
+                            time: lTo30th,
                             fromStation: originStation,
                             toStation: '30th Street',
                             isScheduled: false
@@ -1971,7 +1978,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -1991,7 +1998,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                             direction: 'outbound',
                             description: 'Take T1 toward 63rd-Malvern',
                             departTime: '~' + departTimeFormatted,
-                            time: waitAtStop + t1ToLancaster,
+                            time: t1ToLancaster,
                             fromStation: '40th & Lancaster',
                             toStation: 'Lancaster-Girard',
                             numStops: 2,
@@ -2021,10 +2028,10 @@ async function calculateRouteOptions(originStation, trolleyData) {
     } else if (station.type === 'metro_M') {
         // M line (Norristown High Speed Line) -> 69th St TC -> L -> Front-Girard
         const stationData = station.stationData;
-        const stopsTo69th = stationData?.stopsTo69th || 5;
+        const stopsTo69th = stationData?.stopsTo69th ?? 5;
         const mTravelTime = Math.round(stopsTo69th * 2.5);
         const mFrequency = getMetroFrequency('M');
-        const lTravelTime = 30; // 69th St to Girard on L
+        const lTravelTime = 21; // 69th St to Girard on L, same as the L station list
         const lWait = getMetroFrequency('L');
         const walkTime = 5;
 
@@ -2041,7 +2048,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             for (const trolley of pickupTrolleys) {
                 const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                if (waitForThisTrolley >= -2) {
+                if (waitForThisTrolley >= 0) {
                     if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2060,7 +2067,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         direction: 'inbound',  // Toward 69th St TC
                         description: 'Take M toward 69th St',
                         departTime: '~' + departTimeFormatted,
-                        time: mWait + mTravelTime,
+                        time: mTravelTime,
                         fromStation: originStation,
                         toStation: '69th St TC',
                         numStops: stopsTo69th,
@@ -2109,7 +2116,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             for (const trolley of pickupTrolleys) {
                 const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                if (waitForThisTrolley >= -2) {
+                if (waitForThisTrolley >= 0) {
                     if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2128,7 +2135,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         direction: 'inbound',  // Toward 69th St TC
                         description: 'Take M toward 69th St',
                         departTime: '~' + departTimeFormatted,
-                        time: mWait + mTravelTime,
+                        time: mTravelTime,
                         fromStation: originStation,
                         toStation: '69th St TC',
                         numStops: stopsTo69th,
@@ -2164,7 +2171,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
         // Route 3: M → 69th → L → 30th St → T1 → Lancaster-Girard
         const lTo30thFromM = 11; // 69th St to 30th St on L
         const t1WaitM = getMetroFrequency('T');
-        const t1ToLancasterM = 12; // 30th St to Lancaster-Girard on T1
+        const t1ToLancasterM = 14; // 30th St to Lancaster-Girard on T1 (SEPTA timetable)
         const t1WalkTimeM = 2;
 
         for (let departureNum = 0; departureNum < 2; departureNum++) {
@@ -2180,7 +2187,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             for (const trolley of pickupTrolleys) {
                 const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                if (waitForThisTrolley >= -2) {
+                if (waitForThisTrolley >= 0) {
                     if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2199,7 +2206,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         direction: 'inbound',  // Toward 69th St TC
                         description: 'Take M toward 69th St',
                         departTime: '~' + departTimeFormatted,
-                        time: mWait + mTravelTime,
+                        time: mTravelTime,
                         fromStation: originStation,
                         toStation: '69th St TC',
                         numStops: stopsTo69th,
@@ -2234,9 +2241,9 @@ async function calculateRouteOptions(originStation, trolleyData) {
     } else if (station.type === 'metro_D') {
         // D line (101/102) -> 69th St TC -> L -> Front-Girard
         const stationData = station.stationData;
-        const stopsTo69th = stationData?.stopsTo69th || 5;
+        const stopsTo69th = stationData?.stopsTo69th ?? 5;
         const dTravelTime = Math.round(stopsTo69th * 3); // ~3 min per stop
-        const lTravelTime = 30; // 69th St to Girard on L
+        const lTravelTime = 21; // 69th St to Girard on L, same as the L station list
         const lWait = getMetroFrequency('L');
         const walkTime = 5;
 
@@ -2268,6 +2275,8 @@ async function calculateRouteOptions(originStation, trolleyData) {
             );
         }
 
+        if (dTravelTime === 0) departures = []; // Already at 69th St: no D ride to wait for
+
         // Use actual departures if available, otherwise fall back to estimates
         const useScheduledTimes = departures.length > 0;
         const numOptions = useScheduledTimes ? Math.min(departures.length, 5) : 5;
@@ -2297,7 +2306,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             for (const trolley of pickupTrolleys) {
                 const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                if (waitForThisTrolley >= -2) {
+                if (waitForThisTrolley >= 0) {
                     if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2329,7 +2338,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         direction: 'inbound',  // Toward 69th St TC
                         description: stepDescription,
                         departTime: departTimeFormatted,
-                        time: dWait + dTravelTime,
+                        time: dTravelTime,
                         fromStation: originStation,
                         toStation: '69th St TC',
                         numStops: stopsTo69th,
@@ -2392,7 +2401,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             for (const trolley of pickupTrolleys) {
                 const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                if (waitForThisTrolley >= -2) {
+                if (waitForThisTrolley >= 0) {
                     if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2412,7 +2421,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         direction: 'inbound',  // Toward 69th St TC
                         description: `Take ${routeLabel} toward 69th St`,
                         departTime: departTimeFormatted,
-                        time: dWait + dTravelTime,
+                        time: dTravelTime,
                         fromStation: originStation,
                         toStation: '69th St TC',
                         numStops: stopsTo69th,
@@ -2448,7 +2457,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
         // Route 3: D → 69th → L → 30th St → T1 → Lancaster-Girard
         const lTo30thD = 11; // 69th St to 30th St on L
         const t1WaitD = getMetroFrequency('T');
-        const t1ToLancasterD = 12; // 30th St to Lancaster-Girard on T1
+        const t1ToLancasterD = 14; // 30th St to Lancaster-Girard on T1 (SEPTA timetable)
         const t1WalkTimeD = 2;
 
         for (let departureNum = 0; departureNum < 2; departureNum++) {
@@ -2474,7 +2483,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
             for (const trolley of pickupTrolleys) {
                 const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                if (waitForThisTrolley >= -2) {
+                if (waitForThisTrolley >= 0) {
                     if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2494,7 +2503,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                         direction: 'inbound',  // Toward 69th St TC
                         description: `Take ${routeLabel} toward 69th St`,
                         departTime: departTimeFormatted,
-                        time: dWait + dTravelTime,
+                        time: dTravelTime,
                         fromStation: originStation,
                         toStation: '69th St TC',
                         numStops: stopsTo69th,
@@ -2534,8 +2543,11 @@ async function calculateRouteOptions(originStation, trolleyData) {
             const stopId = stationData?.stopId;
 
             // Get real-time T line vehicle ETAs using GTFS + TransitView
-            // Direction: Outbound = toward 63rd-Malvern/Lancaster-Girard (west)
-            const tLineVehicles = stopId ? getTLineVehicleETAs(stopId, 'T1', 'Outbound') : [];
+            // Outbound runs west to Lancaster-Girard and on to 63rd-Malvern, so riders at 63rd-Malvern
+            // take an inbound car to get there.
+            const t1Direction = originStation === '63rd-Malvern' ? 'Inbound' : 'Outbound';
+            const travelTime = t1MinutesToLancasterGirard(stationData, t1Direction);
+            const tLineVehicles = stopId ? getTLineVehicleETAs(stopId, 'T1', t1Direction) : [];
             const hasRealTimeData = tLineVehicles.length > 0;
 
             console.log(`[T1 ROUTING] Stop ${stopId}, found ${tLineVehicles.length} approaching vehicles`);
@@ -2548,23 +2560,6 @@ async function calculateRouteOptions(originStation, trolleyData) {
                     // Vehicle arrives at user's stop in etaMinutes
                     const waitTime = vehicle.etaMinutes;
 
-                    // Calculate travel time from user's stop to Lancaster-Girard using GTFS
-                    // Look up Lancaster-Girard in GTFS for T1 outbound
-                    const lancasterStopId = '20624';  // Lancaster-Girard stop ID
-                    const lancasterKey = `T1_${lancasterStopId}`;
-                    const lancasterData = T_LINE_STOP_LOOKUP[lancasterKey];
-                    const userKey = `T1_${stopId}`;
-                    const userData = T_LINE_STOP_LOOKUP[userKey];
-
-                    let travelTimeToLancaster = stationData?.stopsToLancaster ? stationData.stopsToLancaster * 2 : 10;
-
-                    if (lancasterData?.outbound && userData?.outbound) {
-                        // Calculate actual scheduled travel time from GTFS
-                        const travelSec = lancasterData.outbound.cumulative_sec - userData.outbound.cumulative_sec;
-                        travelTimeToLancaster = Math.round(travelSec / 60);
-                    }
-
-                    const travelTime = travelTimeToLancaster;
                     const totalTravelTime = waitTime + travelTime + walkTime;
 
                     const pickupTrolleys = await getTrolleysForPickup('Lancaster-Girard', trolleyData);
@@ -2574,7 +2569,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                     for (const trolley of pickupTrolleys) {
                         const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                        if (waitForThisTrolley >= -2) {
+                        if (waitForThisTrolley >= 0) {
                             if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                                 bestTrolley = trolley;
                                 trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2597,7 +2592,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                                 line: 'T1',
                                 description: `Take T1 #${vehicle.vehicle} toward Lancaster-Girard`,
                                 departTime: formatTime(departureTime),
-                                time: waitTime + travelTime,
+                                time: travelTime,
                                 fromStation: originStation,
                                 toStation: 'Lancaster-Girard',
                                 numStops: vehicle.stopsAway,
@@ -2630,8 +2625,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
             } else {
                 // No real-time data - fall back to frequency-based estimates
                 const frequency = getMetroFrequency('T');
-                const stopsToLancaster = stationData?.stopsToLancaster || 5;
-                const travelTime = Math.round(stopsToLancaster * 2);  // ~2 min per stop from GTFS average
+                const stopsToLancaster = stationData?.stopsToLancaster ?? 5;
 
                 for (let departureNum = 0; departureNum < 3; departureNum++) {
                     const waitTime = departureNum * frequency;
@@ -2647,7 +2641,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                     for (const trolley of pickupTrolleys) {
                         const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                        if (waitForThisTrolley >= -2) {
+                        if (waitForThisTrolley >= 0) {
                             if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                                 bestTrolley = trolley;
                                 trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2663,10 +2657,10 @@ async function calculateRouteOptions(originStation, trolleyData) {
                             {
                                 type: 'metro',
                                 line: 'T1',
-                                direction: 'outbound',  // Toward 63rd-Malvern/Lancaster-Girard
+                                direction: t1Direction.toLowerCase(),
                                 description: 'Take T1 toward Lancaster-Girard',
                                 departTime: departTimeFormatted,
-                                time: waitTime + travelTime,
+                                time: travelTime,
                                 fromStation: originStation,
                                 toStation: 'Lancaster-Girard',
                                 numStops: stopsToLancaster,
@@ -2708,7 +2702,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                     '30th & Market': 5,
                     '33rd & Market': 6
                 };
-                const t1To15th = (stopsTo15th[stationName] || 3) * 2.5;  // ~2.5 min per stop
+                const t1To15th = Math.round((stopsTo15th[stationName] || 3) * 2.5);  // ~2.5 min per stop
                 const bWait = getMetroFrequency('B');
                 const lWait = getMetroFrequency('L');
                 const tFrequency = getMetroFrequency('T');
@@ -2729,7 +2723,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                     for (const trolley of pickupTrolleys) {
                         const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                        if (waitForThisTrolley >= -2) {
+                        if (waitForThisTrolley >= 0) {
                             if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                                 bestTrolley = trolley;
                                 trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2747,7 +2741,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                                 line: 'T',
                                 description: 'Take T1 eastbound to 15th Street',
                                 departTime: departTimeFormatted,
-                                time: tWait + t1To15th,
+                                time: t1To15th,
                                 fromStation: stationName,
                                 toStation: '15th Street',
                                 numStops: stopsTo15th[stationName] || 3,
@@ -2791,7 +2785,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                     for (const trolley of pickupTrolleys) {
                         const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                        if (waitForThisTrolley >= -2) {
+                        if (waitForThisTrolley >= 0) {
                             if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                                 bestTrolley = trolley;
                                 trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2809,7 +2803,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                                 line: 'T',
                                 description: 'Take T1 eastbound to 15th Street',
                                 departTime: departTimeFormatted,
-                                time: tWait + t1To15th,
+                                time: t1To15th,
                                 fromStation: stationName,
                                 toStation: '15th Street',
                                 numStops: stopsTo15th[stationName] || 3,
@@ -2883,7 +2877,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2902,7 +2896,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                             line: station.route,
                             description: `Take ${routeName} toward City Hall`,
                             departTime: departTimeFormatted,
-                            time: tWait + tToCity,
+                            time: tToCity,
                             fromStation: originStation,
                             toStation: '15th St',
                             numStops: 8,
@@ -2959,7 +2953,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                 for (const trolley of pickupTrolleys) {
                     const waitForThisTrolley = trolley.etaToPickup - totalTravelTime;
-                    if (waitForThisTrolley >= -2) {
+                    if (waitForThisTrolley >= 0) {
                         if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                             bestTrolley = trolley;
                             trolleyWait = Math.max(0, waitForThisTrolley);
@@ -2978,7 +2972,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
                             line: station.route,
                             description: `Take ${routeName} toward City Hall`,
                             departTime: departTimeFormatted,
-                            time: tWait + tToCity,
+                            time: tToCity,
                             fromStation: originStation,
                             toStation: '15th St',
                             numStops: 8,
@@ -3031,7 +3025,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
             let trolleyWait = CONFIG.ESTIMATED_HEADWAY;
 
             for (const trolley of pickupTrolleys) {
-                if (trolley.etaToPickup >= totalTravelTime - 2) {
+                if (trolley.etaToPickup >= totalTravelTime) {
                     if (!bestTrolley || trolley.etaToPickup < bestTrolley.etaToPickup) {
                         bestTrolley = trolley;
                         trolleyWait = Math.max(0, trolley.etaToPickup - totalTravelTime);
@@ -3179,7 +3173,7 @@ async function calculateRouteOptions(originStation, trolleyData) {
 
                     for (const trolley of pickupTrolleys) {
                         const waitForThisTrolley = trolley.etaToPickup - minutesToPickup;
-                        if (waitForThisTrolley >= -2) {
+                        if (waitForThisTrolley >= 0) {
                             if (!bestTrolley || waitForThisTrolley < trolleyWait) {
                                 bestTrolley = trolley;
                                 trolleyWait = Math.max(0, waitForThisTrolley);
@@ -3317,8 +3311,9 @@ async function calculateRouteOptions(originStation, trolleyData) {
             const totalTravelTime = 15 + walkToMetro + metroTime + walkTime;
 
             const pickupTrolleys = await getTrolleysForPickup(exitInfo.gPickup, trolleyData);
-            const trolleyWait = pickupTrolleys.length > 0
-                ? Math.max(0, pickupTrolleys[0].etaToPickup - totalTravelTime)
+            const nextTrolley = pickupTrolleys.find(t => t.etaToPickup >= totalTravelTime);
+            const trolleyWait = nextTrolley
+                ? nextTrolley.etaToPickup - totalTravelTime
                 : CONFIG.ESTIMATED_HEADWAY;
 
             const steps = [
@@ -3358,25 +3353,51 @@ async function calculateRouteOptions(originStation, trolleyData) {
                 minutesToPickup: totalTravelTime
             };
 
-            if (pickupTrolleys.length > 0) {
-                option.trolleyVehicle = pickupTrolleys[0].vehicle;
-                option.trolleyDirection = pickupTrolleys[0].arrivalDirection || pickupTrolleys[0].direction;
-                option.trolleyArrivalTime = new Date(now.getTime() + pickupTrolleys[0].etaToPickup * 60000);
+            if (nextTrolley) {
+                option.trolleyVehicle = nextTrolley.vehicle;
+                option.trolleyDirection = nextTrolley.arrivalDirection || nextTrolley.direction;
+                option.trolleyArrivalTime = new Date(now.getTime() + nextTrolley.etaToPickup * 60000);
+                option.trolleyIsPCC = nextTrolley.isPCC;
             }
 
             options.push(option);
         }
     }
 
+    const usable = dropRidesToSameStation(options, now);
+
     // Sort by soonest departure first, then by total time
-    options.sort((a, b) => {
+    usable.sort((a, b) => {
         const aDepart = a.minutesUntilDepart || 0;
         const bDepart = b.minutesUntilDepart || 0;
         if (aDepart !== bDepart) return aDepart - bDepart;
         return a.totalTime - b.totalTime;
     });
 
-    return options.slice(0, 5);
+    return usable.slice(0, 5);
+}
+
+// A rider at City Hall or 69th St is already at the transfer: no ride there, no exit, no transfer,
+// and no later departures to choose from. Keep the first option for each way on and start it now.
+function dropRidesToSameStation(options, now) {
+    const seen = new Set();
+    const kept = [];
+    for (const option of options) {
+        const first = option.steps[0];
+        if (!first || first.type !== 'metro' || !first.departTime || first.time !== 0) {
+            kept.push(option);
+            continue;
+        }
+        const steps = option.steps.slice(1);
+        while (steps.length > 1 && (steps[0].type === 'exit' || steps[0].type === 'transfer')) steps.shift();
+        const key = option.gPickup + '|' + steps.map(step => step.description).join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const start = '~' + formatTime(now);
+        steps[0] = { ...steps[0], departTime: start };
+        kept.push({ ...option, steps, metroDepartTime: start });
+    }
+    return kept;
 }
 
 // State
@@ -3517,7 +3538,7 @@ async function refreshData() {
     } catch (error) {
         console.error('Error refreshing data:', error);
         if (isOffline()) showOfflineState();
-        else showError('Unable to fetch data. Please try again.');
+        else showFeedDownState();
     } finally {
         btn.disabled = false;
         btn.textContent = '↻ Refresh';
@@ -3545,12 +3566,40 @@ function showOfflineState() {
     updateLastRefresh({ offline: true, savedAt: null });
 }
 
+// The phone is online but SEPTA's live feed is not answering. Keep the last positions on screen
+// while they are still fresh enough to mean something, and never claim that no trolleys are running.
+const FEED_DOWN_MAX_AGE_MS = 15 * 60000;
+function showFeedDownState() {
+    const section = document.getElementById('connections-section');
+    if (section) section.style.display = 'none';
+
+    const cached = cacheLoad(CACHE_KEYS.trolleys);
+    if (cached && Array.isArray(cached.data) && cached.data.length > 0 && Date.now() - cached.savedAt < FEED_DOWN_MAX_AGE_MS) {
+        trolleyData = cached.data;
+        updateTrolleyDetails();
+        showError(`SEPTA's live feed is down • showing ${formatSavedAt(cached.savedAt)} data`);
+        return;
+    }
+
+    const title = document.getElementById('trolley-section-title');
+    if (title) title.textContent = 'G Line Status';
+    const toggle = document.getElementById('show-buses-toggle');
+    if (toggle) toggle.style.display = 'none';
+    const list = document.getElementById('trolley-list');
+    if (list) {
+        list.innerHTML = '<div class="offline-message">SEPTA is not sending live positions right now, so we cannot tell which trolleys are out. This page checks again every minute.</div>';
+    }
+    showError("SEPTA's live feed is down");
+}
+
 async function fetchTrolleyData() {
     try {
         const response = await appFetch(`${CONFIG.API_BASE}?type=trolleys`);
         if (!response.ok) throw new Error('API error');
 
         const data = await response.json();
+        // Buses run on some route at every hour, so an empty list means the feed itself is broken.
+        if (!Array.isArray(data.routes) || data.routes.length === 0) throw new Error('SEPTA feed returned no routes');
         const trolleys = [];
         const tLines = [];  // T1-T5 real-time positions
         const dLines = [];  // D1-D2 real-time positions
@@ -3906,7 +3955,7 @@ async function fetchTrolleyData() {
         return trolleys;
     } catch (error) {
         console.error('Trolley fetch error:', error);
-        return [];
+        throw error; // refreshData decides what to show; an empty list would read as "none running"
     }
 }
 
@@ -4223,8 +4272,8 @@ function getTLineVehicleETAs(userStopId, route, direction) {
         const scheduledTravelSec = userCumulativeSec - vehicleCumulativeSec;
         const scheduledTravelMin = scheduledTravelSec / 60;
 
-        // Adjust by late/early status from TransitView (late is positive, early is negative)
-        const adjustedETAMin = Math.round(scheduledTravelMin + (vehicle.late || 0));
+        // Lateness is not added: the vehicle's position already reflects it
+        const adjustedETAMin = Math.round(scheduledTravelMin);
 
         // Calculate stops away
         const stopsAway = userSeq - vehicleSeq;
@@ -4633,7 +4682,7 @@ const gLineScheduleCache = new Map();
 // Stop IDs for G line pickup points (eastbound and westbound platforms)
 const G_LINE_PICKUP_STOPS = {
     'Broad-Girard': { eastbound: '352', westbound: '343' },
-    'Front-Girard': { eastbound: '342', westbound: '20978' },
+    'Front-Girard': { eastbound: '20978', westbound: '342' },
     'Lancaster-Girard': { eastbound: '21058', westbound: '21030' }
 };
 
@@ -4671,14 +4720,14 @@ async function fetchGLineSchedule(pickupName) {
 
         const schedules = {
             eastbound: (eastboundData.G1 || []).map(s => ({
-                time: parseScheduleTime(s.date),
-                tripId: s.trip_id,
+                time: parseScheduleTime(s.DateCalender),
+                tripId: String(s.trip_id),
                 direction: 'Eastbound',
                 destination: s.DirectionDesc
             })).filter(s => s.time),
             westbound: (westboundData.G1 || []).map(s => ({
-                time: parseScheduleTime(s.date),
-                tripId: s.trip_id,
+                time: parseScheduleTime(s.DateCalender),
+                tripId: String(s.trip_id),
                 direction: 'Westbound',
                 destination: s.DirectionDesc
             })).filter(s => s.time)
@@ -4699,61 +4748,39 @@ async function fetchGLineSchedule(pickupName) {
     }
 }
 
-// Calculate real ETA for a trolley to reach a pickup point
-// Uses scheduled arrival time adjusted by the trolley's current lateness
+// Minutes until a trolley reaches a pickup point, from its own scheduled trip plus its current
+// lateness. Matched on SEPTA's trip number: the first arrival on the stop's list usually belongs
+// to a different vehicle. Returns null when the trip is not on the list. SEPTA drops a trip once
+// its scheduled time passes, even if the trolley is late and still coming.
 function calculateRealTrolleyETA(trolley, pickupSchedules, now) {
-    console.log(`[ETA] Calculating ETA for trolley ${trolley.vehicle}, direction: ${trolley.direction}, late: ${trolley.late}`);
-
-    if (!pickupSchedules || !trolley.direction) {
-        console.log(`[ETA] No schedules or direction, returning null`);
-        return null;
-    }
+    if (!pickupSchedules || !trolley.tripId) return null;
 
     const directionSchedules = trolley.direction === 'Eastbound'
         ? pickupSchedules.eastbound
         : pickupSchedules.westbound;
+    const ownTrip = (directionSchedules || []).find(s => s.tripId === String(trolley.tripId));
+    if (!ownTrip) return null;
 
-    if (!directionSchedules || directionSchedules.length === 0) {
-        console.log(`[ETA] No schedules for direction ${trolley.direction}`);
-        return null;
-    }
-
-    // The trolley's "late" value tells us how it compares to schedule
-    // Negative = early, positive = late
-    const lateOffset = (trolley.late || 0) * 60000; // Convert to milliseconds
-
-    // Find the next scheduled arrival in this direction
-    const upcomingSchedules = directionSchedules
-        .filter(s => s.time > now)
-        .sort((a, b) => a.time - b.time);
-
-    console.log(`[ETA] Found ${upcomingSchedules.length} upcoming ${trolley.direction} schedules`);
-
-    if (upcomingSchedules.length === 0) {
-        console.log(`[ETA] No upcoming schedules, returning null`);
-        return null;
-    }
-
-    // The trolley is likely running the first upcoming scheduled trip
-    // Adjust the scheduled time by how late/early the trolley is
-    const scheduledArrival = upcomingSchedules[0].time;
-    const adjustedArrival = new Date(scheduledArrival.getTime() + lateOffset);
-
-    const result = {
-        scheduledTime: scheduledArrival,
+    const lateMinutes = trolley.late || 0;
+    if (Math.abs(lateMinutes) > 200) return null; // SEPTA sends 998 or 999 when it does not know
+    const adjustedArrival = new Date(ownTrip.time.getTime() + lateMinutes * 60000);
+    return {
+        scheduledTime: ownTrip.time,
         adjustedTime: adjustedArrival,
-        lateMinutes: trolley.late || 0,
+        lateMinutes,
         etaMinutes: Math.max(0, Math.round((adjustedArrival - now) / 60000))
     };
+}
 
-    console.log(`[ETA] Result for trolley ${trolley.vehicle}:`, {
-        scheduled: scheduledArrival.toLocaleTimeString(),
-        adjusted: adjustedArrival.toLocaleTimeString(),
-        late: result.lateMinutes,
-        etaMin: result.etaMinutes
-    });
+// Minutes to cover a number of stops at the measured pace. The trolley's position already
+// reflects how late it is, so lateness is never added here.
+function minutesForStops(stops) {
+    return Math.round(stops * CONFIG.MINUTES_PER_STOP);
+}
 
-    return result;
+// Same, for a trolley that must reach the end of the line and come back.
+function minutesForLoop(stops) {
+    return Math.round(stops * CONFIG.MINUTES_PER_STOP + CONFIG.TURNAROUND_MINUTES);
 }
 
 function parseTime(timeStr) {
@@ -4851,94 +4878,26 @@ async function updateConnections() {
     console.log('Trolley data:', trolleyData);
     console.log('Train data:', trainData);
 
-    // Get route options using smart routing (async for metro schedule fetching)
-    let routeOptions = await calculateRouteOptions(selectedStation, trolleyData);
+    // Plan around PCC trolleys only, unless the "See buses" box is checked or no PCC is out.
+    // If no PCC can be caught from here, fall back to every vehicle.
+    const pccOnly = !showBusesWithTrolleys && trolleyData.some(t => t.isPCC);
+    let routeOptions = await calculateRouteOptions(selectedStation, pccOnly ? trolleyData.filter(t => t.isPCC) : trolleyData);
+    if (pccOnly) {
+        const withTrolley = routeOptions.filter(option => option.trolleyIsPCC === true);
+        routeOptions = withTrolley.length > 0 ? withTrolley : await calculateRouteOptions(selectedStation, trolleyData);
+    }
 
     // Enrich metro steps with real-time vehicle data (T/D/M lines)
     enrichMetroStepsWithVehicleData(routeOptions);
 
     console.log('Route options:', routeOptions);
 
-    // Filter out bus routes unless:
-    // 1. The "See buses" checkbox is checked, OR
-    // 2. There are no PCC trolleys running at all (checkbox is hidden)
-    const hasPCCTrolleys = trolleyData.some(t => t.isPCC);
-    const unfilteredCount = routeOptions.length;
-    console.log('[ROUTE FILTER] hasPCCTrolleys:', hasPCCTrolleys, 'showBusesWithTrolleys:', showBusesWithTrolleys, 'unfilteredCount:', unfilteredCount);
-    if (!showBusesWithTrolleys && hasPCCTrolleys) {
-        // For each route option, find the best PCC trolley (not just any trolley)
-        // This ensures we show PCC routes even if buses have better ETAs
-        const pccFilteredOptions = [];
-        const originalOptions = [...routeOptions]; // Save for fallback
-        for (const option of routeOptions) {
-            if (option.trolleyIsPCC === true) {
-                // Already has a PCC trolley
-                pccFilteredOptions.push(option);
-            } else if (option.gPickup) {
-                // Re-query for PCC trolleys at this pickup point
-                const trolleysAtPickup = await getTrolleysForPickup(option.gPickup, trolleyData);
-                const pccTrolleys = trolleysAtPickup.filter(t => t.isPCC);
-                console.log(`[ROUTE FILTER] Pickup ${option.gPickup}: ${trolleysAtPickup.length} total, ${pccTrolleys.length} PCC`);
-                if (pccTrolleys.length > 0) {
-                    // Filter to PCC trolleys the user can actually catch
-                    // (arriving at most 2 min before user, or later)
-                    const userArrival = option.minutesToPickup || 0;
-                    const catchablePCCs = pccTrolleys.filter(t => t.etaToPickup >= userArrival - 2);
-
-                    if (catchablePCCs.length > 0) {
-                        const bestPCC = catchablePCCs[0]; // First catchable PCC (sorted by ETA)
-                        const trolleyWait = Math.max(0, bestPCC.etaToPickup - userArrival);
-                        console.log(`[ROUTE FILTER] Best catchable PCC: #${bestPCC.vehicle} ETA ${bestPCC.etaToPickup}min, user arrives in ${userArrival}min, wait ${trolleyWait}min`);
-                        option.trolleyVehicle = bestPCC.vehicle;
-                        option.trolleyDirection = bestPCC.arrivalDirection || bestPCC.direction;
-                        option.trolleyArrivalTime = new Date(Date.now() + bestPCC.etaToPickup * 60000);
-                        option.trolleyIsPCC = true;
-                        option.trolleyETA = bestPCC.etaToPickup;
-                        option.trolleyWait = trolleyWait;
-                        console.log('[ROUTE FILTER] Updated route to use PCC #' + bestPCC.vehicle + ' at ' + option.gPickup);
-                        pccFilteredOptions.push(option);
-                    } else {
-                        console.log(`[ROUTE FILTER] No catchable PCC at ${option.gPickup} for user arriving in ${userArrival}min (${pccTrolleys.length} PCC trolleys but all arrive too early)`);
-                        // No catchable PCC - skip this option
-                    }
-                }
-                // If no PCC at this pickup, skip this route option
-            }
-        }
-
-        // If no PCC routes could be created, fall back to showing all routes
-        // This handles the case where PCC exists but is going wrong direction
-        if (pccFilteredOptions.length === 0 && originalOptions.length > 0) {
-            console.log('[ROUTE FILTER] No PCC routes available for these stations - falling back to bus routes');
-            routeOptions = originalOptions;
-        } else {
-            routeOptions = pccFilteredOptions;
-        }
-        console.log('[ROUTE FILTER] Filtered to PCC only, remaining:', routeOptions.length);
-    } else {
-        console.log('[ROUTE FILTER] Showing all routes (buses included)');
-    }
-
     if (routeOptions.length === 0) {
-        // Check if we filtered out bus routes - show helpful message
-        // Only show checkbox hint if the checkbox is actually visible (PCC trolleys AND buses exist)
-        const hasPCCTrolleys = trolleyData.some(t => t.isPCC);
-        const hasBuses = trolleyData.some(t => !t.isPCC);
-        const checkboxIsVisible = hasPCCTrolleys && hasBuses;
-        if (unfilteredCount > 0 && !showBusesWithTrolleys && checkboxIsVisible) {
-            container.innerHTML = `
-                <div class="no-trolleys" style="margin: 0;">
-                    <div class="no-trolleys-title">No PCC Trolley routes available right now</div>
-                    <div class="no-trolleys-subtitle">Check "See buses on the G Line too?" above to view bus routes.</div>
-                </div>
-            `;
-        } else {
-            container.innerHTML = `
-                <div class="error-message">
-                    No routes found from ${selectedStation} to Route G.
-                </div>
-            `;
-        }
+        container.innerHTML = `
+            <div class="error-message">
+                No routes found from ${selectedStation} to Route G.
+            </div>
+        `;
         return;
     }
 
@@ -4998,11 +4957,11 @@ async function updateConnections() {
                 // Try to parse from string (handle "~" prefix for estimated times)
                 const now = new Date();
                 const timeStr = firstStep.departTime.replace(/^~\s*/, ''); // Remove leading tilde
-                const timeMatch = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
+                const timeMatch = timeStr.match(/(\d+):(\d+)\s*(A|P)M?/i);
                 if (timeMatch) {
                     let hours = parseInt(timeMatch[1]);
                     const minutes = parseInt(timeMatch[2]);
-                    const ampm = timeMatch[3].toUpperCase();
+                    const ampm = timeMatch[3].toUpperCase() + 'M';
                     if (ampm === 'PM' && hours !== 12) hours += 12;
                     if (ampm === 'AM' && hours === 12) hours = 0;
                     runningTime = new Date(now);
@@ -5040,12 +4999,6 @@ async function updateConnections() {
                 // Add step duration to running time for next step
                 if (step.time) {
                     runningTime = new Date(runningTime.getTime() + step.time * 60000);
-                } else if (step.type === 'transfer') {
-                    // Add 2 minutes for transfer time
-                    runningTime = new Date(runningTime.getTime() + 2 * 60000);
-                } else if (step.type === 'exit') {
-                    // Add 1 minute to exit platform
-                    runningTime = new Date(runningTime.getTime() + 1 * 60000);
                 }
             } else if (step.departTime) {
                 timeBoxContent = step.departTime;
@@ -5134,8 +5087,8 @@ async function updateConnections() {
             const pickupTrolleys = pickupTrolleyData[option.gPickup] || [];
             const userArrival = option.minutesToPickup || 0;
 
-            // Filter to only trolleys the user can catch (arrive within 2 min before user or later)
-            const catchableTrolleys = pickupTrolleys.filter(t => t.etaToPickup >= userArrival - 2);
+            // Filter to only trolleys the user can catch (arrive when the user does, or later)
+            const catchableTrolleys = pickupTrolleys.filter(t => t.etaToPickup >= userArrival);
 
             if (catchableTrolleys.length > 0) {
                 trolleyInfoHtml = catchableTrolleys.slice(0, 3).map(t => {
@@ -5206,7 +5159,6 @@ async function updateConnections() {
                         const trolleyIndex = getStopIndexFromId(t.nextStopId);
                         const WEST_TERMINUS = 0;  // 63rd-Girard
                         const EAST_TERMINUS = G_LINE_STOPS_SIMPLE.length - 1;  // Richmond-Westmoreland
-                        const TURNAROUND_TIME = 5;  // minutes at terminus
 
                         let loopETA = null;
                         let stopsAway = null;
@@ -5222,9 +5174,7 @@ async function updateConnections() {
                                 const stopsFromEastToPickup = EAST_TERMINUS - pickupIndex;
                                 stopsAway = stopsToEastTerminus + stopsFromEastToPickup;
                             }
-                            // Calculate ETA: stops × time per stop + turnaround + current delay
-                            const lateOffset = t.late || 0;  // Real-time delay from API
-                            loopETA = Math.round(stopsAway * CONFIG.MINUTES_PER_STOP + TURNAROUND_TIME + lateOffset);
+                            loopETA = minutesForLoop(stopsAway);
                         }
 
                         const loopInfo = loopETA !== null
@@ -5336,17 +5286,15 @@ async function getTrolleysForPickup(pickupName, trolleys) {
             let isRealTime = false;
 
             if (realETA) {
-                // Use real schedule-based ETA
-                etaToPickup = realETA.etaMinutes;
+                // Halfway between its own schedule and the measured pace: closer than either alone
+                // (typical miss 1.8 min against 2.5, over 1,413 trolley records to 2026-12-22)
+                etaToPickup = Math.round((realETA.etaMinutes + minutesForStops(stopsToPickup)) / 2);
                 scheduledTime = realETA.scheduledTime;
                 isRealTime = true;
                 console.log('  ADDING with REAL ETA:', etaToPickup, 'min (scheduled:', formatTime(scheduledTime), ', late:', trolley.late, 'min)');
             } else {
-                // Fallback: use late-adjusted estimate if we have the late field
-                // This is still better than raw stopsAway * 1.5
-                const baseEstimate = stopsToPickup * CONFIG.MINUTES_PER_STOP;
-                etaToPickup = Math.round(baseEstimate + (trolley.late || 0));
-                console.log('  ADDING with adjusted estimate:', etaToPickup, 'min (base:', baseEstimate, ', late:', trolley.late, ')');
+                etaToPickup = minutesForStops(stopsToPickup);
+                console.log('  ADDING with measured pace:', etaToPickup, 'min for', stopsToPickup, 'stops');
             }
 
             results.push({
@@ -5363,7 +5311,6 @@ async function getTrolleysForPickup(pickupName, trolleys) {
             // Trolley is heading away - calculate loop-around ETA
             const WEST_TERMINUS = 0;  // 63rd-Girard
             const EAST_TERMINUS = G_LINE_STOPS_SIMPLE.length - 1;  // Richmond-Westmoreland
-            const TURNAROUND_TIME = 5;  // minutes at terminus
 
             let loopStops = 0;
             let arrivalDirection;
@@ -5381,9 +5328,8 @@ async function getTrolleysForPickup(pickupName, trolleys) {
                 arrivalDirection = 'Westbound';  // Will arrive going west after loop
             }
 
-            const lateOffset = trolley.late || 0;
-            const loopETA = Math.round(loopStops * CONFIG.MINUTES_PER_STOP + TURNAROUND_TIME + lateOffset);
-            console.log('  ADDING with LOOP ETA:', loopETA, 'min (', loopStops, 'stops + turnaround + late:', lateOffset, '), arrival direction:', arrivalDirection);
+            const loopETA = minutesForLoop(loopStops);
+            console.log('  ADDING with LOOP ETA:', loopETA, 'min (', loopStops, 'stops + turnaround), arrival direction:', arrivalDirection);
 
             results.push({
                 ...trolley,
@@ -5392,7 +5338,7 @@ async function getTrolleysForPickup(pickupName, trolleys) {
                 scheduledTime: null,
                 isRealTime: false,
                 needsLoop: true,
-                lateMinutes: lateOffset,
+                lateMinutes: trolley.late || 0,
                 arrivalDirection: arrivalDirection  // Opposite direction after loop
             });
         }
@@ -5885,35 +5831,23 @@ function renderHourlyPatterns(stats) {
     const subtitle = document.getElementById('hourly-subtitle');
     const peakNote = document.getElementById('peak-concurrent-note');
 
-    const serviceDays = stats.allTimeDaysWithService || stats.daysWithService;
-    subtitle.textContent = `Based on ${serviceDays} days with PCC service. Each bar = avg trolleys in service during that hour.`;
+    // patternServiceDays is missing only from a copy of the analytics saved before 2026-12-22
+    subtitle.textContent = (stats.patternServiceDays ? `Based on the last ${stats.patternServiceDays} days with PCC service. ` : '')
+        + 'Each bar = avg trolleys in service during that hour.';
 
-    // Prefer concurrency data; fall back to hourlyPatternServiceDays
-    const concurrencyData = stats.concurrencyPattern || [];
-    const hasConc = concurrencyData.some(h => h.avgConcurrent > 0);
-    const hourlySD = stats.hourlyPatternServiceDays || [];
-
-    let chartData;
-    if (hasConc) {
-        chartData = concurrencyData.filter(h => h.hour >= 5 && h.hour <= 23).map(h => ({
+    const chartData = (stats.concurrencyPattern || [])
+        .filter(h => h.hour >= 5 && h.hour <= 23)
+        .map(h => ({
             label: h.label,
+            exact: h.avgConcurrent,
             value: Math.round(h.avgConcurrent),
-            tooltip: `${h.label}: avg ${Math.round(h.avgConcurrent)} trolley${Math.round(h.avgConcurrent) !== 1 ? 's' : ''}, peak ${h.maxConcurrent}`
+            tooltip: `${h.label}: avg ${h.avgConcurrent} trolley${h.avgConcurrent !== 1 ? 's' : ''}, peak ${h.maxConcurrent}`
         }));
-    } else if (hourlySD.length > 0) {
-        chartData = hourlySD.filter(h => h.hour >= 5 && h.hour <= 23).map(h => ({
-            label: h.label,
-            value: Math.round(h.avgVehicles || 0),
-            tooltip: `${h.label}: ~${Math.round(h.avgVehicles || 0)} trolley${Math.round(h.avgVehicles || 0) !== 1 ? 's' : ''} (${h.daysActive} service days)`
-        }));
-    } else {
-        chartData = [];
-    }
 
     if (chartData.length > 0) {
-        const maxVal = Math.max(...chartData.map(d => d.value), 1);
+        const maxVal = Math.max(...chartData.map(d => d.exact), 1);
         container.innerHTML = chartData.map(d => {
-            const heightPct = (d.value / maxVal) * 100;
+            const heightPct = (d.exact / maxVal) * 100;
             const barClass = d.value > 0 ? 'concurrency-bar' : 'concurrency-bar empty';
             return `
                 <div class="${barClass}" style="height: ${d.value > 0 ? Math.max(heightPct, 15) : 5}%" title="${d.tooltip}">

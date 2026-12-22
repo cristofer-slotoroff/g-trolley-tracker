@@ -2,6 +2,29 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-22: arrival times, directions, outage message and Best Time fixed
+
+### Work completed
+
+- Every finding from the health check was first proved against the tracker's own database, read-only. The old arrival estimate ran a middle 9.5 minutes too late over 1,371 real eastbound trolley arrivals at Broad St.
+- Arrival times: SEPTA's schedule field is named `DateCalender`, and the code read a field that does not exist, so the schedule was never used. A trolley is now matched to its own trip. The estimate is halfway between that trip plus lateness and the measured pace of 1.07 minutes per stop (was a 1.5 guess with lateness added twice). Middle miss over 1,413 records: 1.8 minutes, against 2.5 for either method alone. Loop-around estimates use a measured 10-minute turnaround.
+- The two platforms at Front-Girard were swapped. Fixed.
+- Directions: riders already at or beside a G stop get a short walk and then each trolley they can catch. Waits are no longer counted twice, no option shows a trolley that passes before the rider arrives, no ride goes to the station the rider is at, and T1 and B line times come from the SEPTA timetable in the repo.
+- Outage: when SEPTA's feed fails, the page says so and keeps positions saved in the last 15 minutes. It used to say that no trolleys were running.
+- Best Time and hourly pattern (`pcc-stats.js`): they were built from the newest 1,000 rows, which covered 3 service days. They now use every trolley sample from the last 90 days, plus trips per calendar day over all history. Typical Hours is the middle first and last sighting. Days Tracked counts the two days the nightly summary missed (2026-06-02 and 2026-09-02).
+
+### Tests
+
+- 112 stations, 971 options, no missing route and no broken clock. The four flags the check prints (East Falls, Media, Jefferson, Trenton) are false alarms: those steps carry no from and to names.
+- Live arrivals recorded on 2026-12-22, scored against the real arrival: middle miss 0.8 minutes (81 predictions, 9 arrivals), 3.5 before.
+- The iPhone app builds and runs in the simulator on the Mac mini (Xcode 27.3).
+
+### Pick up next session
+
+1. The iPhone app needs a new build for the arrival times, directions and outage message. The statistics fixes reach it at once. The Mac mini has no signing certificate yet, and nothing goes to Apple without Cris's word.
+2. Look changes come next, when Cris asks for them.
+3. `npx cap sync ios` needs TypeScript, which is not in `native/package.json`: run `npm install --no-save typescript@5` first.
+
 ## 2026-08-25: health check, and the day-detail timezone fix
 
 ### Work completed
