@@ -16,7 +16,9 @@ Newest entry first. The plan and its short progress log live in `docs/APP-STORE-
 ### Tests
 
 - 112 stations, 971 options, no missing route and no broken clock. The four flags the check prints (East Falls, Media, Jefferson, Trenton) are false alarms: those steps carry no from and to names.
-- Live arrivals recorded on 2026-12-22, scored against the real arrival: middle miss 0.8 minutes (81 predictions, 9 arrivals), 3.5 before.
+- Live arrivals recorded on 2026-12-22, 152 predictions for 13 real arrivals: middle miss 1.4 minutes with 80% within 3 minutes. The old way: 6.0 minutes and 27%.
+- Statistics load: about 1 second, 3 before. The queries start together, and the newest records are read by id (9 ms) instead of by time, which has no index (1,066 ms over 544,000 rows).
+- The 6:00 PM sample on 2026-12-22 is missing: a deploy was going live at that minute. The 6:05 PM sample arrived. Avoid a push on a five-minute mark.
 - The iPhone app builds and runs in the simulator on the Mac mini (Xcode 27.3).
 
 ### Pick up next session
