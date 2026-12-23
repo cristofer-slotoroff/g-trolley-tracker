@@ -318,33 +318,6 @@ function getStopIndexFromId(stopId) {
     return -1;
 }
 
-// Helper: Get 5-stop timeline around current position
-function getTimelineStops(currentIndex, direction) {
-    const total = G_LINE_STOPS_SIMPLE.length;
-    const timeline = [];
-
-    // For eastbound: lower indices are behind (west), higher are ahead (east)
-    // For westbound: higher indices are behind (east), lower are ahead (west)
-    const step = direction === 'Eastbound' ? 1 : -1;
-
-    // Get prev2, prev1, current, next1, next2
-    // offset < 0 = behind (where we came from), offset > 0 = ahead (where we're going)
-    for (let offset = -2; offset <= 2; offset++) {
-        const idx = currentIndex + (offset * step);
-        if (idx >= 0 && idx < total) {
-            timeline.push({
-                ...G_LINE_STOPS_SIMPLE[idx],
-                position: offset === 0 ? 'current' : (offset < 0 ? 'prev' : 'next'),
-                offset: Math.abs(offset)
-            });
-        } else {
-            timeline.push(null);
-        }
-    }
-
-    return timeline;
-}
-
 // ============================================
 // SEPTA METRO & REGIONAL RAIL STATIONS
 // With routing to G line pickup points
@@ -3422,6 +3395,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (logo) { logo.src = 'Graphics/philly-trolleys-logo.png'; logo.alt = 'Philly Trolleys'; }
         if (h1) h1.textContent = 'Philly Trolleys';
         if (sub) sub.textContent = 'Vintage PCC Trolleys on the SEPTA G Line';
+        const heroName = document.getElementById('hero-name');
+        if (heroName) heroName.textContent = 'Philly Trolleys';
         initAlerts();
     }
 
@@ -3532,6 +3507,7 @@ async function refreshData() {
         trolleyData = trolleys;
         trainData = trains;
         cacheSave(CACHE_KEYS.trolleys, trolleyData);
+        feedState = { kind: 'live', savedAt: null };
 
         updateUI();
         updateLastRefresh();
@@ -3554,16 +3530,20 @@ function showOfflineState() {
     const cached = cacheLoad(CACHE_KEYS.trolleys);
     if (cached && Array.isArray(cached.data)) {
         trolleyData = cached.data;
+        feedState = { kind: 'saved', savedAt: cached.savedAt };
         updateTrolleyDetails();
         updateLastRefresh({ offline: true, savedAt: cached.savedAt });
         return;
     }
 
-    const list = document.getElementById('trolley-list');
-    if (list) {
-        list.innerHTML = '<div class="offline-message">No connection, and nothing saved yet. Trolley positions will appear once you are back online.</div>';
-    }
+    showNoPositions();
     updateLastRefresh({ offline: true, savedAt: null });
+}
+
+function showNoPositions() {
+    trolleyData = [];
+    feedState = { kind: 'none', savedAt: null };
+    updateTrolleyDetails();
 }
 
 // The phone is online but SEPTA's live feed is not answering. Keep the last positions on screen
@@ -3576,19 +3556,13 @@ function showFeedDownState() {
     const cached = cacheLoad(CACHE_KEYS.trolleys);
     if (cached && Array.isArray(cached.data) && cached.data.length > 0 && Date.now() - cached.savedAt < FEED_DOWN_MAX_AGE_MS) {
         trolleyData = cached.data;
+        feedState = { kind: 'saved', savedAt: cached.savedAt };
         updateTrolleyDetails();
         showError(`SEPTA's live feed is down • showing ${formatSavedAt(cached.savedAt)} data`);
         return;
     }
 
-    const title = document.getElementById('trolley-section-title');
-    if (title) title.textContent = 'G Line Status';
-    const toggle = document.getElementById('show-buses-toggle');
-    if (toggle) toggle.style.display = 'none';
-    const list = document.getElementById('trolley-list');
-    if (list) {
-        list.innerHTML = '<div class="offline-message">SEPTA is not sending live positions right now, so we cannot tell which trolleys are out. This page checks again every minute.</div>';
-    }
+    showNoPositions();
     showError("SEPTA's live feed is down");
 }
 
@@ -5476,157 +5450,221 @@ function renderTrolleyWaits(connections) {
     return html;
 }
 
+// ---------- First screen (2026-12-22): the count, then the whole line. ----------
+// 'live'  = positions from SEPTA just now
+// 'saved' = the last positions this phone kept (no connection, or SEPTA's feed is down)
+// 'none'  = nothing to show
+let feedState = { kind: 'loading', savedAt: null };
+
+// Stops always named on the line: both ends, the three transfers, and one in each stretch between.
+const MAIN_STOPS = ['63rd', '52nd', 'Lncstr', '34th', 'Crnthn', 'Broad', '5th', 'Front', 'Lehigh', 'Wmrlnd']
+    .map(shortName => G_LINE_STOPS_SIMPLE.findIndex(st => st.shortName === shortName));
+
+// One more stop, if the rider picks one. Kept on this phone only.
+const ADDED_STOP_KEY = 'pcc_added_stop';
+let addedStop = (() => {
+    const saved = parseInt(localStorage.getItem(ADDED_STOP_KEY), 10);
+    return G_LINE_STOPS_SIMPLE[saved] && !MAIN_STOPS.includes(saved) ? saved : -1;
+})();
+
+const PLAIN_STOP_NAMES = {
+    '63rd-Girard': '63rd St', 'Lancaster-Girard': 'Lancaster Av', '40th St/Parkside': '40th St',
+    '34th St/Zoo': '34th St / Zoo', 'Broad-Girard': 'Broad St', 'Front-Girard': 'Front St',
+    'Richmond & Girard': 'Richmond St', 'Richmond-Westmoreland': 'Westmoreland'
+};
+function plainStopName(index) {
+    const name = G_LINE_STOPS_SIMPLE[index]?.name || '';
+    return PLAIN_STOP_NAMES[name] || name;
+}
+
+const VEHICLE_ART = {
+    pcc: { Eastbound: 'Graphics/EB_PCC_App_Logo.svg', Westbound: 'Graphics/WB PCC App Logo.svg' },
+    bus: { Eastbound: 'Graphics/Septa_Bus_EB.svg', Westbound: 'Graphics/Septa_Bus_WB.svg' }
+};
+function vehicleArt(vehicle) {
+    return VEHICLE_ART[vehicle.isPCC ? 'pcc' : 'bus'][vehicle.direction === 'Westbound' ? 'Westbound' : 'Eastbound'];
+}
+
+// Trolleys, plus buses when the box is checked. Buses alone when no trolley is out.
+function vehiclesOnScreen() {
+    const pcc = trolleyData.filter(t => t.isPCC);
+    return pcc.length > 0 && !showBusesWithTrolleys ? pcc : trolleyData;
+}
+
 function updateTrolleyDetails() {
-    const container = document.getElementById('trolley-list');
-    const toggleLabel = document.getElementById('show-buses-toggle');
-    const now = new Date();
+    const pccCount = trolleyData.filter(t => t.isPCC).length;
+    const hasBuses = trolleyData.some(t => !t.isPCC);
 
-    // Store data for re-rendering when checkbox changes
-    window.lastTrolleyData = trolleyData;
+    const toggle = document.getElementById('show-buses-toggle');
+    if (toggle) toggle.style.display = pccCount > 0 && hasBuses ? 'flex' : 'none';
 
-    // Separate PCC trolleys from buses
-    const pccTrolleys = trolleyData.filter(t => t.isPCC);
-    const buses = trolleyData.filter(t => !t.isPCC);
-    const hasPCCTrolleys = pccTrolleys.length > 0;
-    const hasBuses = buses.length > 0;
+    renderHero(pccCount);
+    renderNowMessage(pccCount, hasBuses);
+    renderLineMap();
+}
 
-    // Show/hide the "See buses" checkbox
-    if (toggleLabel) {
-        if (hasPCCTrolleys && hasBuses) {
-            toggleLabel.style.display = 'flex';
-        } else {
-            toggleLabel.style.display = 'none';
-        }
-    }
-
-    // Update the section header text based on what's being displayed
-    const sectionTitle = document.getElementById('trolley-section-title');
-    if (sectionTitle) {
-        if (hasPCCTrolleys && showBusesWithTrolleys && hasBuses) {
-            sectionTitle.textContent = 'PCC Trolleys AND Buses Running Now';
-        } else if (hasPCCTrolleys) {
-            sectionTitle.textContent = 'PCC Trolleys Running Now';
-        } else if (hasBuses) {
-            sectionTitle.textContent = 'Buses Running Now';
-        } else {
-            sectionTitle.textContent = 'G Line Status';
-        }
-    }
-
-    // Determine what vehicles to display
-    let vehiclesToShow;
-    let showBummerMessage = false;
-
-    if (hasPCCTrolleys) {
-        // PCC trolleys are running - show them, plus buses if checkbox is checked
-        vehiclesToShow = showBusesWithTrolleys ? trolleyData : pccTrolleys;
-    } else if (hasBuses) {
-        // No PCC trolleys, but buses are running - show "Bummer" message + buses
-        vehiclesToShow = buses;
-        showBummerMessage = true;
+function renderHero(pccCount) {
+    const el = document.getElementById('hero-count');
+    if (!el) return;
+    const words = (top, bottom) => `<span class="hero-words">${top}<br>${bottom}</span>`;
+    const when = feedState.kind === 'saved' ? `Out at ${formatSavedAt(feedState.savedAt)}` : 'Out Now';
+    if (feedState.kind === 'none') {
+        el.innerHTML = isOffline() ? words('No', 'Connection') : words('Live Feed', 'Is Down');
+    } else if (pccCount === 0) {
+        el.innerHTML = words('No Trolleys', when);
     } else {
-        // Nothing running at all
-        vehiclesToShow = [];
+        el.innerHTML = `<span class="hero-number">${pccCount}</span>${words(pccCount === 1 ? 'Trolley' : 'Trolleys', when)}`;
     }
+    // A bus takes the trolley's place in the picture when only buses are out.
+    const art = document.getElementById('hero-art');
+    const src = VEHICLE_ART[feedState.kind !== 'none' && pccCount === 0 && trolleyData.length > 0 ? 'bus' : 'pcc'].Eastbound;
+    if (art && art.getAttribute('src') !== src) art.src = src;
+}
 
-    if (vehiclesToShow.length === 0) {
-        container.innerHTML = `
-            <div class="no-trolleys">
-                <div class="no-trolleys-title" style="color: #ffd54f;">Bummer. No PCC Trolley cars are running at this time :(</div>
-                <div class="no-trolleys-subtitle">No buses detected either. Check back later!</div>
-            </div>
-        `;
+function renderNowMessage(pccCount, hasBuses) {
+    const box = document.getElementById('now-message');
+    if (!box) return;
+    let title = '';
+    let text = '';
+    if (feedState.kind === 'none') {
+        text = isOffline()
+            ? 'No connection, and nothing saved yet. Trolley positions will appear once you are back online.'
+            : 'SEPTA is not sending live positions right now, so we cannot tell which trolleys are out. This page checks again every minute.';
+    } else if (pccCount === 0 && feedState.kind === 'live') { // never claimed from a saved copy
+        title = 'Bummer. No PCC Trolley cars are running at this time :(';
+        text = hasBuses
+            ? "Until there's at least one trolley in service, you'll only see buses below."
+            : 'No buses detected either. Check back later!';
+    }
+    box.hidden = !text;
+    box.innerHTML = `${title ? `<p class="message-title">${title}</p>` : ''}<p>${text}</p>`;
+}
+
+function setAddedStop(value) {
+    addedStop = value === '' ? -1 : Number(value);
+    if (addedStop < 0) localStorage.removeItem(ADDED_STOP_KEY);
+    else localStorage.setItem(ADDED_STOP_KEY, String(addedStop));
+    renderLineMap();
+}
+
+// Minutes until the next vehicle at any stop on the line, in each direction.
+// The three transfer stops have SEPTA's own times (getTrolleysForPickup); the stops between them
+// follow the measured pace, shifted to meet those times, so minutes always climb along the line.
+async function nextArrivalsAlongLine(vehicles) {
+    const known = new Map(vehicles.map(v => [v.vehicle, []]));
+    const lookups = Object.keys(G_TRANSFER_POINTS).map(async (name) => {
+        for (const t of await getTrolleysForPickup(name, vehicles)) {
+            if (!t.needsLoop) known.get(t.vehicle)?.push({ stops: t.stopsToPickup, shift: t.etaToPickup - minutesForStops(t.stopsToPickup) });
+        }
+    });
+    // A slow schedule never holds up the line: after 4 seconds the measured pace is used alone.
+    await Promise.race([Promise.all(lookups), new Promise(done => setTimeout(done, 4000))]);
+
+    const last = G_LINE_STOPS_SIMPLE.length - 1;
+    const runs = vehicles.map(v => {
+        const at = getStopIndexFromId(v.nextStopId);
+        if (at < 0 || v.direction === 'Unknown') return null;
+        const points = [{ stops: 0, shift: 0 }, ...known.get(v.vehicle).sort((a, b) => a.stops - b.stops)];
+        const direct = [];
+        const ahead = v.direction === 'Westbound' ? at : last - at;
+        for (let stops = 0; stops <= ahead; stops++) {
+            const after = points.findIndex(p => p.stops >= stops);
+            const b = points[after < 0 ? points.length - 1 : after];
+            const a = points[Math.max(0, (after < 0 ? points.length : after) - 1)];
+            const part = b.stops > a.stops ? Math.min(1, (stops - a.stops) / (b.stops - a.stops)) : 1;
+            const minutes = Math.round(minutesForStops(stops) + a.shift + (b.shift - a.shift) * part);
+            direct.push(Math.max(minutes, direct[stops - 1] ?? 0));
+        }
+        return { direction: v.direction, at, direct };
+    }).filter(Boolean);
+
+    return (stop, direction) => {
+        // Only what is on its way there now. One that has passed may turn around or may go home.
+        const coming = runs.filter(run => run.direction === direction)
+            .map(run => run.direct[direction === 'Westbound' ? run.at - stop : stop - run.at])
+            .filter(minutes => minutes !== undefined);
+        return coming.length ? Math.min(...coming) : null;
+    };
+}
+
+let lineRun = 0;
+async function renderLineMap() {
+    const map = document.getElementById('trolley-list');
+    const card = document.getElementById('trolley-details');
+    const select = document.getElementById('added-stop');
+    if (!map || !card) return;
+    if (select && !select.options.length) {
+        select.innerHTML = '<option value="">Choose a Stop</option>' + G_LINE_STOPS_SIMPLE
+            .map((_, i) => MAIN_STOPS.includes(i) ? '' : `<option value="${i}">${plainStopName(i)}</option>`).join('');
+    }
+    if (select) select.value = addedStop < 0 ? '' : String(addedStop);
+
+    const run = ++lineRun;
+    const vehicles = feedState.kind === 'none' ? [] : vehiclesOnScreen();
+    const wasEmpty = card.hidden || !map.children.length;
+    card.hidden = vehicles.length === 0;
+    if (vehicles.length === 0) return;
+
+    // Minutes only from live positions: a saved copy is already out of date.
+    if (feedState.kind !== 'live') {
+        drawLine(map, vehicles, null, 'No Live Times');
         return;
     }
+    // Minutes are always for trolleys, even with buses on the line. Buses only when no trolley is out.
+    const trolleys = vehicles.filter(v => v.isPCC);
+    const label = trolleys.length ? 'Next Trolley' : 'Next Bus';
+    if (wasEmpty) drawLine(map, vehicles, null, label);
+    const arrivals = await nextArrivalsAlongLine(trolleys.length ? trolleys : vehicles);
+    if (run === lineRun) drawLine(map, vehicles, arrivals, label);
+}
 
-    // Build the "Bummer" message HTML if needed
-    const bummerHtml = showBummerMessage ? `
-        <div class="no-trolleys" style="margin-bottom: 16px;">
-            <div class="no-trolleys-title" style="color: #ffd54f;">Bummer. No PCC Trolley cars are running at this time :(</div>
-            <div class="no-trolleys-subtitle">Until there's at least one trolley in service, you'll only see buses below.</div>
-        </div>
-    ` : '';
+// The line from 63rd St down to Westmoreland: main stops in order, and each vehicle between the
+// stops it is between. Westbound on the left, eastbound on the right.
+function drawLine(map, vehicles, arrivals, label) {
+    document.getElementById('line-label').textContent = label;
+    const stops = [...MAIN_STOPS, ...(addedStop < 0 ? [] : [addedStop])].sort((a, b) => a - b);
+    const placed = [];
+    const unplaced = [];
+    for (const vehicle of vehicles) {
+        const next = getStopIndexFromId(vehicle.nextStopId);
+        if (next < 0 || vehicle.direction === 'Unknown') { unplaced.push(vehicle); continue; }
+        const side = vehicle.direction === 'Westbound' ? 'west' : 'east';
+        // Half a stop back from the next stop, kept on the line.
+        const at = Math.min(G_LINE_STOPS_SIMPLE.length - 1.5, Math.max(0.5, next + (side === 'west' ? 0.5 : -0.5)));
+        placed.push({ vehicle, next, side, at });
+    }
+    placed.sort((a, b) => a.at - b.at);
 
-    container.innerHTML = bummerHtml + vehiclesToShow.map(trolley => {
-        const dirClass = trolley.direction === 'Eastbound' ? 'east' : 'west';
-        const dirArrow = trolley.direction === 'Eastbound' ? '&#x2192;' : '&#x2190;'; // → or ←
+    const minutes = (stop, direction) => {
+        const found = arrivals && arrivals(stop, direction);
+        if (found == null) return '<span></span>';
+        return `<span class="line-min">${found <= 0 ? 'Now' : `${found} Min`}</span>`;
+    };
+    const car = (found) => found ? `
+        <div class="map-car ${found.side}">
+            <span class="map-art"><img src="${vehicleArt(found.vehicle)}" alt="${found.vehicle.isPCC ? 'PCC Trolley' : 'Bus'}, ${found.vehicle.direction}"></span>
+            <b>${found.vehicle.isPCC ? '' : 'Bus '}#${found.vehicle.vehicle}</b>
+            <span class="map-next">Next: ${plainStopName(found.next).replace(/ /g, '&nbsp;')}</span>
+        </div>` : '<span></span>';
 
-        // Get approaching stop info and timeline
-        // Note: nextStopId is the stop the trolley is approaching, not where it currently is
-        const stopIndex = getStopIndexFromId(trolley.nextStopId);
-        const approachingStopInfo = G_STOPS_BY_ID[String(trolley.nextStopId)];
-        const approachingStopName = approachingStopInfo ? approachingStopInfo.name : trolley.location;
-
-        // Build timeline if we have valid stop data
-        let timelineHtml = '';
-        if (stopIndex >= 0 && trolley.direction !== 'Unknown') {
-            let timeline = getTimelineStops(stopIndex, trolley.direction);
-
-            // For westbound, reverse the display order so "next" stops are on the LEFT
-            // (since westbound = heading left/west)
-            if (trolley.direction === 'Westbound') {
-                timeline = timeline.slice().reverse();
-            }
-
-            // Terminal stops - always show 63rd (west) on left, Westmoreland (east) on right
-            // The trolley's direction arrow shows which way it's heading
-            // Use abbreviated "W'land" to fit on mobile screens
-            const leftTerminal = '63rd';
-            const rightTerminal = "W'land";
-
-            timelineHtml = `
-                <div class="trolley-timeline">
-                    <span class="timeline-terminal">${leftTerminal}</span>
-                    <span class="timeline-divider"></span>
-                    ${timeline.map((stop, i) => {
-                        if (!stop) return `<span class="timeline-stop empty"></span>`;
-                        const isCurrent = stop.position === 'current';
-                        const isNextImmediate = stop.position === 'next' && stop.offset === 1;
-                        const isTransfer = stop.isTransfer;
-                        const transferBadges = isTransfer && stop.transferLines
-                            ? `<span class="transfer-badges">${stop.transferLines.map(line => `<span class="transfer-badge badge-${line[0]}">${line}</span>`).join('')}</span>`
-                            : '';
-                        return `
-                            <span class="timeline-stop ${stop.position}${isNextImmediate ? ' next-immediate' : ''}${isTransfer ? ' transfer' : ''}">
-                                <span class="stop-top">${isCurrent ? `<span class="trolley-icon"><img src="${trolley.isPCC ? (trolley.direction === 'Eastbound' ? 'Graphics/EB_PCC_App_Logo.svg' : 'Graphics/WB PCC App Logo.svg') : (trolley.direction === 'Eastbound' ? 'Graphics/Septa_Bus_EB.svg' : 'Graphics/Septa_Bus_WB.svg')}" alt="${trolley.isPCC ? 'PCC Trolley' : 'Bus'}"></span>` : ''}</span>
-                                <span class="stop-name">${stop.shortName}</span>
-                                <span class="stop-bottom">${isCurrent ? `<span class="direction-arrow ${dirClass}">${dirArrow}</span>` : ''}${transferBadges}</span>
-                            </span>
-                            ${i < 4 ? '<span class="timeline-connector"></span>' : ''}
-                        `;
-                    }).join('')}
-                    <span class="timeline-divider"></span>
-                    <span class="timeline-terminal">${rightTerminal}</span>
-                </div>
-            `;
-        } else {
-            // Fallback when stop isn't in our database
-            timelineHtml = `<div class="trolley-timeline" style="justify-content: center; opacity: 0.6;"><span style="font-size: 0.7rem;">Location: ${trolley.location || 'Unknown'}</span></div>`;
-        }
-
+    map.innerHTML = stops.map((stop, i) => {
+        const transfer = G_LINE_STOPS_SIMPLE[stop].transferLines?.[0][0];
+        const between = placed.filter(c => c.at > stop && c.at < (stops[i + 1] ?? Infinity));
+        const west = between.filter(c => c.side === 'west');
+        const east = between.filter(c => c.side === 'east');
+        const cars = Array.from({ length: Math.max(west.length, east.length) }, (_, k) => `
+            <div class="line-row cars">${car(west[k])}<i class="line-dot${west[k] ? ' west' : ''}${east[k] ? ' east' : ''}"></i>${car(east[k])}</div>`);
         return `
-            <div class="trolley-item ${dirClass}">
-                <div class="trolley-box-layout">
-                    <div class="direction-header ${dirClass}">
-                        ${trolley.direction === 'Westbound' ? 'Westbound' : 'Eastbound'}
-                    </div>
-                    <div class="trolley-content">
-                        <div class="trolley-header">
-                            <span class="live-dot"></span>
-                            <span class="trolley-number">${trolley.isPCC ? 'PCC Trolley' : 'BUS'} #${trolley.vehicle}</span>
-                        </div>
-                        <div class="trolley-stop-info">
-                            <div class="current-stop">
-                                <span class="stop-label">Approaching:</span>
-                                <span class="stop-value">${approachingStopName}</span>
-                            </div>
-                        </div>
-                        ${timelineHtml}
-                    </div>
-                </div>
-            </div>
-        `;
+            <div class="line-row">
+                ${minutes(stop, 'Westbound')}
+                <span class="map-plate${stop === addedStop ? ' mine' : ''}">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</span>
+                ${minutes(stop, 'Eastbound')}
+            </div>${cars.join('')}`;
     }).join('');
+
+    const others = document.getElementById('map-others');
+    others.textContent = unplaced.map(v => `${v.isPCC ? '' : 'Bus '}#${v.vehicle}: ${v.location || 'location unknown'}`).join(', ');
+    others.hidden = unplaced.length === 0;
 }
 
 function updateLastRefresh(state = {}) {
@@ -6435,7 +6473,7 @@ async function initAlerts() {
     });
     // A tap on an alert, or an alert arriving while the app is open: refresh the live data.
     push.addListener('pushNotificationReceived', () => refreshData());
-    push.addListener('pushNotificationActionPerformed', () => refreshData());
+    push.addListener('pushNotificationActionPerformed', () => { showTab('now'); refreshData(); });
 
     if (alertsWanted()) {
         // Re-register on every launch so the phone's token stays current.
@@ -6692,10 +6730,8 @@ async function sharePhillyTrolleys() {
     }
 }
 
-// ---------- Website tabs (added 2026-09-16). WEB ONLY. ----------
-// One screen per job: Running Now / Ride a Trolley / Trolley Analytics / Fellow
-// Trackers. The iPhone app keeps its single scroll: nothing here runs when
-// IS_NATIVE is true, and the tab bar carries web-only.
+// ---------- Tabs along the bottom (website 2026-09-16, iPhone app 2026-12-22). ----------
+// One screen per job. Alerts shows only in the iPhone app, Fellow Trackers only on the website.
 const TAB_KEY = 'site_tab';
 function showTab(name) {
     document.querySelectorAll('[data-tab]').forEach((el) => {
@@ -6712,14 +6748,23 @@ function showTab(name) {
         if (content) content.hidden = false;
         if (!statsLoaded) loadStats();
     }
+    document.body.dataset.screen = name;
+    window.scrollTo(0, 0);
+    // The first screen has a light sky behind the clock and battery; the others are dark.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', name === 'now' ? '#cfe6ea' : '#0D2818');
+    const bars = window.Capacitor?.Plugins?.SystemBars; // iPhone app only
+    if (bars) bars.setStyle({ style: name === 'now' ? 'LIGHT' : 'DARK' }).catch(() => {});
     try { localStorage.setItem(TAB_KEY, name); } catch (_) {}
 }
 (function initTabs() {
-    if (IS_NATIVE) return;
     const bar = document.getElementById('site-tabs');
     if (!bar) return;
     document.body.classList.add('tabbed');
     bar.hidden = false;
+    if (IS_NATIVE) { // the app always opens on what is running now
+        showTab('now');
+        return;
+    }
     // Website: analytics subsections start collapsed so the tab is not a wall.
     ['subsection-usual', 'subsection-history'].forEach((id) => {
         const sub = document.getElementById(id);

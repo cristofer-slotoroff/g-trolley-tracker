@@ -2,6 +2,43 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23: DRAFT, new first screen (branch `new-first-screen`, not live, not on main)
+
+Cris saw version 2 and said "not bad, and i think we are at a good understanding point here". He asked to keep it as a workable draft and to go on from the laptop. He has not said to publish it.
+
+### What the draft is
+
+- The first screen shows the whole G Line for anyone, not one person's stop. Version 1 had a My Stop card. Cris: "the issue is that this only allows a person to see the line in relation to where they are".
+- Sky and trolley at the top with a yellow band (status and Refresh). Below it, one line map: ten main stops (`MAIN_STOPS` in `app.js`), minutes to the next trolley westbound on the left and eastbound on the right, and each trolley drawn where it is. A blank means no trolley is headed there. Any other stop can be added from "Add Another Stop".
+- A tab bar at the bottom: Running Now, Directions, Alerts (iPhone only), Analytics, Fellow Trackers (web only).
+- Picture: `docs/new-look-draft/first-screen-draft-2.png`.
+- Files: `app.js`, `index.html`, `styles.css`, `native/capacitor.config.ts`, `native/ios/App/App/Info.plist`.
+
+### Checked on version 2
+
+- Times on the line match Directions at Broad, Front and Lancaster, both directions. 93 checks that minutes never go backwards, 0 failures. All 58 stops can be added.
+- 320 px, 1200 px, buses on, buses only, slow schedule, SEPTA down with and without saved positions.
+- All-stations Directions check: 112 stations, 1,008 options, no missing route, the same four known false alarms.
+- iPhone simulator (iPhone 18 Pro) with live trolleys.
+
+### Not checked yet
+
+- Offline on the iPhone, and the Directions, Alerts, Analytics and Fellow Trackers tabs, were checked on version 1 only.
+- The yellow line was centered after the last iPhone build. Run `build-www.sh` and `npx cap sync ios` before the next one.
+
+### Pick up next session
+
+1. Get Cris's word on the first screen, then the next screens, one at a time, each with one picture and a stop: Directions, Alerts, Analytics, Fellow Trackers.
+2. The iPhone intro card says 'Tap "See Trolley Analytics"', which is the Analytics tab in the draft. Those are Cris's words: he gives the new wording or an OK.
+3. When Cris says publish, merge this branch into main and push. A push to main is the deploy. The draft commits carry `[skip netlify]`, so the commit that lands on main needs a message without it. Do not push on a five-minute mark (the tracker loses that sample). Then check the live page and these functions for 200: `pcc-stats push-status log-visit widget-status septa-proxy`.
+4. One iPhone update carries both the 2026-12-22 fixes and the new look. Check `security find-identity -v -p codesigning` first: the mini has 0 signing identities, so it is built on the laptop. Nothing goes to Apple without Cris's word.
+
+### To see the draft in a browser
+
+- Run `node docs/new-look-draft/server.mjs "<repo folder>" 8899` through a preview entry in `.claude/launch.json`, and take that entry out afterwards.
+- `/__veh?on=am` replays the 9:00 AM trolleys of 2026-12-22, `/__veh?on=buses` shows buses only, `/__fail?on=500` acts as if SEPTA is down. Use the same address with an empty `on=` to go back to live.
+- `?native=1` shows the iPhone layout, but it reads the live site, so the replays do not work there.
+
 ## 2026-12-22: arrival times, directions, outage message and Best Time fixed
 
 ### Work completed

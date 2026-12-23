@@ -7,6 +7,8 @@ const config: CapacitorConfig = {
   appName: 'Philly Trolleys',
   webDir: 'www',
   plugins: {
+    // The app opens on the light sky, so the clock and battery start dark. app.js switches per tab.
+    SystemBars: { style: 'LIGHT' },
     PushNotifications: {
       // Show alerts even while the app is open.
       presentationOptions: ['banner', 'sound', 'list']

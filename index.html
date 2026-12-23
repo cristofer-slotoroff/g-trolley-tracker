@@ -32,12 +32,34 @@
     <link rel="manifest" href="manifest.json">
 </head>
 <body>
+    <div class="safe-top" aria-hidden="true"></div>
+
+    <!-- First screen (2026-12-22): how many trolleys are out, my stop, then the whole line. -->
+    <section class="hero" id="hero" data-tab="now">
+        <div class="hero-sky">
+            <div class="hero-skyline" aria-hidden="true"></div>
+            <div class="hero-inner">
+                <p class="hero-name" id="hero-name">G Trolley Tracker</p>
+                <p class="hero-count" id="hero-count" aria-live="polite"><span class="hero-words">Checking for<br>PCC Trolleys...</span></p>
+                <div class="hero-art"><img id="hero-art" src="Graphics/EB_PCC_App_Logo.svg" alt=""></div>
+            </div>
+        </div>
+        <div class="hero-band">
+            <div class="status-bar" id="status-bar">
+                <span id="last-update">Loading...</span>
+                <button id="refresh-btn" class="refresh-btn" onclick="refreshData()">↻ Refresh</button>
+            </div>
+        </div>
+    </section>
+
     <div class="container">
         <header>
             <img src="Graphics/PCC App Logo.png" alt="G Trolley Tracker" class="logo">
             <h1>G Trolley Tracker</h1>
             <p class="subtitle">SEPTA Girard Avenue Line</p>
         </header>
+
+        <section class="now-card message-card" id="now-message" data-tab="now" hidden></section>
 
         <!-- Website only: appears by itself once the iPhone app is live on the App Store (checked in app.js). -->
         <a class="app-promo web-only" id="app-promo" href="https://apps.apple.com/app/id6802036569" target="_blank" rel="noopener" hidden>
@@ -49,14 +71,21 @@
             <span class="app-promo-arrow">&rarr;</span>
         </a>
 
-        <!-- Website tabs (added 2026-09-16): one screen per job. The iPhone app
-             keeps the single scroll (tabs only start when IS_NATIVE is false). -->
-        <nav class="site-tabs web-only" id="site-tabs" role="tablist" hidden>
-            <button type="button" class="site-tab" data-tab="now" role="tab" onclick="showTab('now')">Running Now</button>
-            <button type="button" class="site-tab" data-tab="ride" role="tab" onclick="showTab('ride')">Ride a Trolley</button>
-            <button type="button" class="site-tab" data-tab="stats" role="tab" onclick="showTab('stats')">Trolley Analytics</button>
-            <button type="button" class="site-tab" data-tab="fellow" role="tab" onclick="showTab('fellow')">Fellow Trackers</button>
-        </nav>
+        <!-- The whole G Line, 63rd St at the top. Westbound on the left, eastbound on the right. -->
+        <section class="now-card map-card" id="trolley-details" data-tab="now">
+            <h2 class="visually-hidden" id="trolley-section-title">PCC Trolleys Running Now</h2>
+            <div class="map-heads"><span>&#9650; Westbound</span><span id="line-label">Next Trolley</span><span>Eastbound &#9660;</span></div>
+            <div id="trolley-list" class="line-map"></div>
+            <p id="map-others" class="map-others" hidden></p>
+            <div class="stop-head">
+                <label for="added-stop">Add Another Stop</label>
+                <select id="added-stop" onchange="setAddedStop(this.value)"></select>
+            </div>
+            <label id="show-buses-toggle" class="show-buses-label" style="display: none;">
+                <input type="checkbox" id="show-buses-checkbox" onchange="toggleBusVisibility()">
+                <span>See buses on the G Line too?</span>
+            </label>
+        </section>
 
         <section class="card intro-card" data-tab="now">
             <p>Track and ride vintage PCC Trolleys running on the SEPTA Metro G (Rt. 15) Line. Get directions to ride a PCC Trolley from anyplace within the SEPTA Metro / Regional Rail Network.</p>
@@ -64,7 +93,7 @@
         </section>
 
         <!-- Trolley alerts (iPhone app only; hidden on the website) -->
-        <section class="card alerts-card native-only" id="alerts-card">
+        <section class="card alerts-card native-only" id="alerts-card" data-tab="alerts">
             <h2 class="section-title">Configure Your Trolley Alerts</h2>
             <label class="alert-toggle">
                 <input type="checkbox" id="alert-start-toggle" onchange="setStartAlert(this.checked)">
@@ -205,23 +234,6 @@
             </div>
         </section>
 
-        <div id="status-bar" class="status-bar" data-tab="now">
-            <span id="last-update">Loading...</span>
-            <button id="refresh-btn" class="refresh-btn" onclick="refreshData()">↻ Refresh</button>
-        </div>
-
-        <!-- Live Trolley Positions - TOP -->
-        <section class="card" id="trolley-details" data-tab="now">
-            <h2 class="section-title" id="trolley-section-title">PCC Trolleys Running Now</h2>
-            <label id="show-buses-toggle" class="show-buses-label" style="display: none;">
-                <input type="checkbox" id="show-buses-checkbox" onchange="toggleBusVisibility()">
-                <span>See buses on the G Line too?</span>
-            </label>
-            <div id="trolley-list" class="trolley-list">
-                <div class="loading">Checking for PCC Trolleys...</div>
-            </div>
-        </section>
-
         <!-- Station Selector -->
         <!-- Fellow Philly Trolley Trackers (2026-09-16): web only. Live visitor
              counts from this free site, plus a share button for the free tracker.
@@ -279,6 +291,15 @@
             <p class="disclaimer"><a href="about.html">About</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="support.html">Support</a></p>
         </footer>
     </div>
+
+    <!-- One screen per job, on the website and in the iPhone app (2026-12-22). -->
+    <nav class="tab-bar" id="site-tabs" role="tablist" hidden>
+        <button type="button" class="site-tab" data-tab="now" role="tab" onclick="showTab('now')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-3M16 21l-2-3"/></svg>Running Now</button>
+        <button type="button" class="site-tab" data-tab="ride" role="tab" onclick="showTab('ride')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Directions</button>
+        <button type="button" class="site-tab native-only" data-tab="alerts" role="tab" onclick="showTab('alerts')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Alerts</button>
+        <button type="button" class="site-tab" data-tab="stats" role="tab" onclick="showTab('stats')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-9M12 20V4M19 20v-6"/></svg>Analytics</button>
+        <button type="button" class="site-tab web-only" data-tab="fellow" role="tab" onclick="showTab('fellow')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/></svg>Fellow Trackers</button>
+    </nav>
 
     <script src="t_line_gtfs_data.js"></script>
     <script src="app.js"></script>
