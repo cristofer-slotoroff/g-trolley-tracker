@@ -5659,15 +5659,30 @@ function setChosenStop(value, tapped = null) {
     chosenStop = Number(value);
     localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
     // A tapped stop stays under the finger while the rows around it change size.
-    const rowTop = () => document.querySelector(`.stop-row[data-stop="${tapped?.dataset.stop}"]`)?.getBoundingClientRect().top;
-    const before = rowTop();
-    renderLineMap();
-    if (tapped) window.scrollBy(0, rowTop() - before);
+    holdInPlace(tapped && `.stop-row[data-stop="${tapped.dataset.stop}"]`, renderLineMap);
 }
 
-// On a phone the stops scroll sideways, west on the left like the map below. The one in the middle is
-// the rider's stop: the answer follows the finger, and the full line catches up once it lands.
-let wheelTimer = null;
+// Whatever changes above it, this part of the page stays where the finger is.
+function holdInPlace(selector, change) {
+    const top = () => (selector ? document.querySelector(selector)?.getBoundingClientRect().top : undefined);
+    const before = top();
+    change();
+    const after = top();
+    if (before !== undefined && after !== undefined) window.scrollBy(0, after - before);
+}
+
+// The tile folds to one line once a stop is chosen. Edit opens it again.
+let stopFolded = localStorage.getItem(CHOSEN_STOP_KEY) !== null;
+function foldStop(folded) {
+    stopFolded = folded;
+    if (folded) localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
+    alertAsk = null;
+    syncStopPicker();
+    if (lineView) drawChosenStop(lineView.counted, lineView.kind);
+}
+
+// On a phone the stops scroll sideways, west on the left. Three whole names show at rest and the middle
+// one is the rider's stop: the answer follows the finger, and the line below catches up once it lands.
 function syncStopPicker() {
     const select = document.getElementById('chosen-stop');
     if (!select) return;
@@ -5676,45 +5691,42 @@ function syncStopPicker() {
         select.innerHTML = G_LINE_STOPS_SIMPLE.map((_, i) => `<option value="${i}">${plainStopName(i)}</option>`).join('');
     }
     select.value = String(chosenStop);
+    document.getElementById('stop-card').classList.toggle('folded', stopFolded);
+    document.getElementById('stop-title').textContent = stopFolded ? `My Stop: ${plainStopName(chosenStop)}` : 'Choose a Stop';
+    document.getElementById('stop-edit').textContent = stopFolded ? 'Edit' : 'Done';
     syncWheel();
-    showAlertStop();
 }
+let wheelTimer = null;
+const wheelSlot = (wheel) => wheel.clientWidth / 3;
 function initStopWheel() {
     const wheel = document.getElementById('stop-wheel');
     if (!wheel || wheel.children.length) return;
-    wheel.innerHTML = G_LINE_STOPS_SIMPLE.map((_, i) => `<button type="button" data-stop="${i}">${plainStopName(i)}</button>`).join('');
+    wheel.innerHTML = `<i></i>${G_LINE_STOPS_SIMPLE.map((_, i) => `<button type="button" data-stop="${i}"><span>${plainStopName(i)}</span></button>`).join('')}<i></i>`;
     wheel.addEventListener('click', (event) => {
         const name = event.target.closest('button');
-        if (name) wheel.scrollTo({ left: wheelLeft(wheel, name), behavior: 'smooth' });
+        if (name) wheel.scrollTo({ left: Number(name.dataset.stop) * wheelSlot(wheel), behavior: 'smooth' });
     });
     wheel.addEventListener('scroll', () => {
-        const middle = wheel.scrollLeft + wheel.clientWidth / 2;
-        let landed = null;
-        let closest = Infinity;
-        for (const name of wheel.children) {
-            const away = Math.abs(name.offsetLeft + name.offsetWidth / 2 - middle);
-            if (away < closest) { closest = away; landed = name; }
-        }
-        const stop = Number(landed.dataset.stop);
-        if (stop === chosenStop || !wheel.clientWidth) return;
+        if (!wheel.clientWidth) return;
+        const stop = Math.min(G_LINE_STOPS_SIMPLE.length - 1, Math.max(0, Math.round(wheel.scrollLeft / wheelSlot(wheel))));
+        if (stop === chosenStop) return;
         chosenStop = stop;
+        alertAsk = null;
         markWheel();
         if (lineView) drawChosenStop(lineView.counted, lineView.kind);
         clearTimeout(wheelTimer);
         wheelTimer = setTimeout(() => { wheelTimer = null; setChosenStop(chosenStop); }, 180);
     }, { passive: true });
-    new ResizeObserver(syncWheel).observe(wheel); // also when its tab is shown again
+    new ResizeObserver(syncWheel).observe(wheel); // also when its tab is shown again, or the tile opens
 }
-const wheelLeft = (wheel, name) => name.offsetLeft + name.offsetWidth / 2 - wheel.clientWidth / 2;
 function markWheel() {
-    for (const name of document.getElementById('stop-wheel').children) name.classList.toggle('on', Number(name.dataset.stop) === chosenStop);
+    document.querySelectorAll('#stop-wheel button').forEach(name => name.classList.toggle('on', Number(name.dataset.stop) === chosenStop));
 }
 function syncWheel() {
     const wheel = document.getElementById('stop-wheel');
-    const name = wheel?.children[chosenStop];
-    if (!name || !wheel.clientWidth || wheelTimer) return; // never pulled away from a moving finger
+    if (!wheel?.clientWidth || wheelTimer) return; // never pulled away from a moving finger
     markWheel();
-    const left = wheelLeft(wheel, name);
+    const left = chosenStop * wheelSlot(wheel);
     if (Math.abs(wheel.scrollLeft - left) > 2) wheel.scrollLeft = left;
 }
 
@@ -5816,12 +5828,12 @@ async function renderLineMap() {
     const run = ++lineRun;
     const vehicles = feedState.kind === 'none' ? [] : vehiclesOnScreen();
     card.hidden = vehicles.length === 0;
-    // With nothing to answer, the website drops the picker. The app keeps it, since alerts can be set at any hour.
+    // With nothing to answer, the website drops the tile. The app keeps it, since alerts can be set at any hour.
     document.getElementById('stop-card').hidden = vehicles.length === 0 && !IS_NATIVE;
     if (vehicles.length === 0) {
         lastMinutes = null;
         lineView = null;
-        document.getElementById('stop-result').hidden = true;
+        drawChosenStop(null);
         return;
     }
 
@@ -5852,21 +5864,31 @@ async function renderLineMap() {
 
 // The answer for the rider's own stop: how many stops away, and about how long.
 // Which car it is and where it is shows once, on the line below.
+const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>';
 function drawChosenStop(vehicles, kind) {
     const box = document.getElementById('stop-result');
-    box.hidden = !vehicles;
-    showAlertStop();
+    const sides = [['Westbound', 'west', '&#9650;'], ['Eastbound', 'east', '&#9660;']];
+    // In the app the two sides also carry the alert buttons, so they stay up with no answer to give.
+    box.hidden = !vehicles && (!IS_NATIVE || stopFolded);
+    drawAlertAsk();
     if (box.hidden) return;
-    box.innerHTML = [['Westbound', 'west', '&#9650;'], ['Eastbound', 'east', '&#9660;']].map(([direction, side, arrow]) => {
+    box.innerHTML = sides.map(([direction, side, arrow]) => {
         const stop = boardingStop(chosenStop, direction);
-        const found = nextCarTo(stop, direction, vehicles);
+        const found = vehicles && nextCarTo(stop, direction, vehicles);
         const minutes = found && lastMinutes ? lastMinutes(stop, direction) : null;
+        const time = minutes == null ? '' : minutes <= 0 ? 'Any Minute' : `${minutes} Min`;
+        const away = found && (found.stops ? `${found.stops} ${found.stops === 1 ? 'Stop' : 'Stops'}` : 'Here Now');
+        const board = stop === chosenStop ? '' : `<span>Board at ${noWrap(plainStopName(stop))}</span>`;
+        if (stopFolded) {
+            return `<div class="way ${side}"><b>${arrow} ${direction}</b>${board}<span>${found ? [away, found.stops ? time : ''].filter(Boolean).join(', ') : 'None Coming'}</span></div>`;
+        }
+        const alert = savedStops().find(saved => saved.direction === direction && saved.stopIndex === stop);
         return `<div class="way ${side}">
-            <b>${arrow} ${direction}</b>
-            ${stop === chosenStop ? '' : `<span>Board at ${noWrap(plainStopName(stop))}</span>`}
-            ${!found ? `<span class="way-none">No ${kind} Coming</span>` : `
+            <b>${arrow} ${direction}</b>${board}
+            ${!vehicles ? '' : !found ? `<span class="way-none">No ${kind} Coming</span>` : `
             <span class="way-stops">${found.stops ? `<strong>${found.stops}</strong> ${found.stops === 1 ? 'Stop' : 'Stops'} Away` : '<strong>Here Now</strong>'}</span>
-            <span>${minutes == null ? '&nbsp;' : minutes <= 0 ? 'Any Minute' : `About ${minutesText(minutes)}`}</span>`}
+            <span>${!time ? '&nbsp;' : minutes <= 0 ? time : `About ${time}`}</span>`}
+            ${IS_NATIVE ? `<button type="button" class="bell${alert ? ' set' : ''}" aria-expanded="${alertAsk === direction}" onclick="askAlert('${direction}')">${BELL}${alert ? `At ${alert.stopsAway} Stops` : 'Alert Me'}</button>` : ''}
         </div>`;
     }).join('');
 }
@@ -6605,11 +6627,11 @@ function renderDayDetailInto(detailEl, data) {
 // Talks to the Capacitor PushNotifications plugin, which the native shell exposes on
 // window.Capacitor.Plugins. The website never runs this.
 //
-// One master switch ("Alert me when...") turns notifications on and registers the phone.
-// Three options, any combination:
-//   first  Day's first PCC Trolley runs        -> push_subscriptions.alert_mode 'first'
-//   each   Each new PCC Trolley runs           -> alert_mode 'each' (covers the first car too)
-//   stop   PCC Trolleys approach my stop       -> saved stops in push_stop_alerts (many per phone)
+// My Alerts, the first tile, lists what is set and nothing else. Edit shows the switches and Remove.
+//   first  Day's First PCC Trolley             -> push_subscriptions.alert_mode 'first'
+//   each   Each New PCC Trolley                -> alert_mode 'each' (covers the first car too)
+//   a stop, from "Alert Me" in Choose a Stop   -> push_stop_alerts (many per phone)
+// Notifications are on while anything is set. (Redesigned 2026-12-23.)
 // ==========================================
 
 const ALERT_PREF_KEY = 'pcc_alert_start';      // 'on' | 'off'
@@ -6631,7 +6653,8 @@ function alertOptions() {
         const o = JSON.parse(localStorage.getItem(ALERT_OPTIONS_KEY) || 'null');
         if (o && typeof o === 'object') return { first: !!o.first, each: !!o.each, stop: !!o.stop };
     } catch (e) { /* fall through */ }
-    return { first: true, each: false, stop: false }; // sensible default the first time
+    // Phones that turned alerts on before there were options get the day's first trolley.
+    return { first: alertsWanted(), each: false, stop: false };
 }
 
 function saveAlertOptions(o) {
@@ -6646,89 +6669,67 @@ function alertMode() {
     return 'none';
 }
 
-// Plain text by default; pass { html: true } for the multi-line confirmation.
-function setAlertStatus(text, isError = false, opts = {}) {
+function setAlertStatus(text, isError = false) {
     const el = document.getElementById('alert-status');
-    if (!el) return;
-    if (opts.html) el.innerHTML = text; else el.textContent = text;
-    el.classList.toggle('error', !!isError);
-    el.classList.toggle('confirmed', !isError && /Confirmed|^Saved/.test(text)); // italic gold
-}
-
-function setStopAlertStatus(text, isError = false) {
-    const el = document.getElementById('stop-alert-status');
     if (!el) return;
     el.textContent = text;
     el.classList.toggle('error', !!isError);
-    el.classList.toggle('confirmed', !isError && /Confirmed|^Saved/.test(text));
 }
 
-// First line: the confirmation. Following lines: each chosen alert on its own line, Title Case.
-function confirmationText() {
+const ALERTS_OFF_IN_SETTINGS = 'Notifications are turned off for this app in iPhone Settings. Turn them on there, then open the app again.';
+let alertsEditing = false;
+function editAlerts() {
+    alertsEditing = !alertsEditing;
+    setAlertStatus('');
+    renderAlerts();
+}
+
+function anyAlertSet() {
     const o = alertOptions();
-    const parts = [];
-    if (o.each) parts.push('Each New PCC Trolley');
-    else if (o.first) parts.push("Day's First PCC Trolley");
-    if (o.stop) parts.push('PCC Trolleys Approaching My Stop');
-    if (!parts.length) return 'No alerts chosen yet. Check one or more boxes above.';
-    return `PCC Trolley Alerts Confirmed:<br>${parts.join('<br>')}`;
+    return o.first || o.each || savedStops().length > 0;
 }
 
-function showConfirmation() {
-    const text = confirmationText();
-    setAlertStatus(text, false, { html: /<br>/.test(text) });
+function renderAlerts() {
+    const list = document.getElementById('alert-list');
+    if (!list) return;
+    const o = alertsWanted() ? alertOptions() : { first: false, each: false };
+    const stops = alertsWanted() ? savedStops() : [];
+    const daily = [['first', "Day's First PCC Trolley", o.first && !o.each], ['each', 'Each New PCC Trolley', o.each]];
+    const switches = daily.filter(([, , on]) => on || alertsEditing).map(([which, name, on]) => `
+        <li><img class="front" src="Graphics/trolley-front.png" alt=""><b>${name}</b>${alertsEditing
+            ? `<input type="checkbox" role="switch" aria-label="${name}" ${on ? 'checked' : ''} onchange="setDailyAlert('${which}', this.checked)">` : ''}</li>`);
+    const saved = stops.map(({ id, direction, stopIndex, stopsAway }) => `
+        <li><img src="${VEHICLE_ART.pcc[direction]}" alt="${direction}"><b>${direction === 'Westbound' ? '&#9650;' : '&#9660;'} ${plainStopName(stopIndex)}</b>${alertsEditing
+            ? `<button type="button" onclick="removeStopAlert('${id}')">Remove</button>` : `<span>${stopsAway} Stops Away</span>`}</li>`);
+    list.innerHTML = [...saved, ...switches].join('')
+        + (alertsEditing ? '<li class="add"><button type="button" onclick="addStopAlert()">Add a Stop</button></li>' : '');
+    list.hidden = !list.children.length;
+    document.getElementById('alerts-edit').textContent = alertsEditing ? 'Done' : list.hidden ? 'Add' : 'Edit';
+    if (lineView || IS_NATIVE) drawChosenStop(lineView?.counted ?? null, lineView?.kind);
 }
 
-// The setup folds away once alerts are on, so the trolleys stay close to the top. What is set stays listed.
-let alertSetupOpen = false;
-function openAlertSetup(open) {
-    alertSetupOpen = open;
-    setStopAlertStatus('');
-    syncAlertUI();
+// "Add a Stop" opens the stop tile, where each direction has its Alert Me button.
+function addStopAlert() {
+    alertsEditing = false;
+    renderAlerts();
+    foldStop(false);
+    document.getElementById('stop-card').scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-// Reflect saved state in the checkboxes and show or hide the stop section.
-function syncAlertUI() {
-    const toggle = document.getElementById('alert-start-toggle');
-    const options = document.getElementById('alert-options');
-    const stopBox = document.getElementById('stop-alert');
-    if (!toggle || !options || !stopBox) return;
-    const on = alertsWanted();
-    const o = alertOptions();
-    toggle.checked = on;
-    options.hidden = !on || !alertSetupOpen;
-    const change = document.getElementById('alert-change');
-    change.hidden = !on;
-    change.textContent = alertSetupOpen ? 'Done' : 'Change My Alerts';
-    document.getElementById('opt-first').checked = o.first;
-    document.getElementById('opt-each').checked = o.each;
-    document.getElementById('opt-stop').checked = o.stop;
-    stopBox.hidden = !(on && o.stop && alertSetupOpen);
-    document.getElementById('saved-stops').hidden = !(on && o.stop);
-    syncStopAlertUI();
-    if (!on) setAlertStatus('Turn this on to choose your alerts.');
-}
-
+let tokenArrived = null;
 async function initAlerts() {
-    const toggle = document.getElementById('alert-start-toggle');
-    if (!toggle) return;
-    syncAlertUI();
-
+    if (!document.getElementById('alert-list')) return;
+    renderAlerts();
     const push = getPushPlugin();
-    if (!push) {
-        // Browser preview of native mode: no plugin, so explain and disable.
-        toggle.disabled = true;
-        setAlertStatus('Alerts work in the iPhone app.');
-        return;
-    }
+    if (!push) return;
 
-    push.addListener('registration', (token) => {
-        saveSubscription(token.value, alertsWanted());
+    push.addListener('registration', async (token) => {
+        await saveSubscription(token.value, alertsWanted());
+        tokenArrived?.(token.value);
     });
     push.addListener('registrationError', (err) => {
         console.error('Push registration error:', err);
-        localStorage.setItem(ALERT_PREF_KEY, 'off');
-        syncAlertUI();
+        tokenArrived?.(null);
         setAlertStatus('Could not set up alerts on this phone. Try again later.', true);
     });
     // A tap on an alert, or an alert arriving while the app is open: refresh the live data.
@@ -6739,74 +6740,52 @@ async function initAlerts() {
         // Re-register on every launch so the phone's token stays current.
         try {
             const perm = await push.checkPermissions();
-            if (perm.receive === 'granted') {
-                await push.register();
-            } else {
-                localStorage.setItem(ALERT_PREF_KEY, 'off');
-                syncAlertUI();
-                setAlertStatus('Notifications are turned off for this app in iPhone Settings. Turn them on there, then flip this switch again.', true);
-            }
+            if (perm.receive === 'granted') await push.register();
+            else setAlertStatus(ALERTS_OFF_IN_SETTINGS, true);
         } catch (e) {
             console.error('Alert init error:', e);
         }
     }
 }
 
-// Master switch.
-async function setStartAlert(on) {
+// Asks for permission the first time anything is set. True once this phone can get alerts.
+async function turnOnAlerts() {
     const push = getPushPlugin();
-    if (!push) {
-        localStorage.setItem(ALERT_PREF_KEY, 'off');
-        syncAlertUI();
-        setAlertStatus('Alerts work in the iPhone app.');
-        return;
-    }
-
-    if (!on) {
-        localStorage.setItem(ALERT_PREF_KEY, 'off');
-        syncAlertUI();
-        const token = localStorage.getItem(PUSH_TOKEN_KEY);
-        if (token) await saveSubscription(token, false);
-        else setAlertStatus('No alerts will be sent.');
-        return;
-    }
-
-    setAlertStatus('Setting up alerts...');
+    if (!push) { setAlertStatus('Alerts work in the iPhone app.', true); return false; }
     try {
         let perm = await push.checkPermissions();
-        if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {
-            perm = await push.requestPermissions();
-        }
-        if (perm.receive !== 'granted') {
-            localStorage.setItem(ALERT_PREF_KEY, 'off');
-            syncAlertUI();
-            setAlertStatus('Notifications are turned off for this app in iPhone Settings. Turn them on there, then flip this switch again.', true);
-            return;
-        }
+        if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await push.requestPermissions();
+        if (perm.receive !== 'granted') { setAlertStatus(ALERTS_OFF_IN_SETTINGS, true); return false; }
+        if (alertsWanted() && localStorage.getItem(PUSH_TOKEN_KEY)) return true;
+        if (!alertsWanted()) saveAlertOptions({ first: false, each: false, stop: false }); // starting fresh
         localStorage.setItem(ALERT_PREF_KEY, 'on');
-        alertSetupOpen = true;
-        syncAlertUI();
+        const token = new Promise((done) => { tokenArrived = done; setTimeout(() => done(null), 10000); });
         await push.register(); // the 'registration' listener saves the token
+        if (await token) return true;
+        setAlertStatus('Could not set up alerts on this phone. Try again later.', true);
     } catch (e) {
         console.error('Alert setup error:', e);
-        localStorage.setItem(ALERT_PREF_KEY, 'off');
-        syncAlertUI();
         setAlertStatus('Could not set up alerts. Try again later.', true);
     }
+    if (!anyAlertSet()) localStorage.setItem(ALERT_PREF_KEY, 'off');
+    return false;
 }
 
-// One of the three option boxes changed.
-async function onAlertOptionChange() {
-    const o = {
-        first: document.getElementById('opt-first').checked,
-        each: document.getElementById('opt-each').checked,
-        stop: document.getElementById('opt-stop').checked
-    };
-    saveAlertOptions(o);
-    syncAlertUI();
+// Day's first trolley, or each new one. Each new one covers the first, so only one is on.
+async function setDailyAlert(which, on) {
+    setAlertStatus('');
+    if (on && !(await turnOnAlerts())) { renderAlerts(); return; }
+    saveAlertOptions({ first: on && which === 'first', each: on && which === 'each', stop: savedStops().length > 0 });
+    renderAlerts();
+    await sendAlertChoice();
+}
+
+// Tells the server what this phone wants, and turns alerts off once nothing is set.
+async function sendAlertChoice() {
+    const any = anyAlertSet();
+    localStorage.setItem(ALERT_PREF_KEY, any ? 'on' : 'off');
     const token = localStorage.getItem(PUSH_TOKEN_KEY);
-    if (alertsWanted() && token) await saveSubscription(token, true);
-    else showConfirmation();
+    if (token) await saveSubscription(token, any);
 }
 
 async function saveSubscription(token, enabled) {
@@ -6818,7 +6797,6 @@ async function saveSubscription(token, enabled) {
             body: JSON.stringify({ token, platform: 'ios', enabled, alertMode: alertMode() })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        if (enabled) showConfirmation(); else setAlertStatus('No alerts will be sent.');
     } catch (e) {
         console.error('Subscription save error:', e);
         setAlertStatus('Could not reach the server to save your alert setting. It will retry next time you open the app.', true);
@@ -6844,81 +6822,62 @@ function stopDisplayName(index) {
     return preferred ? preferred.name : simple.name;
 }
 
-function currentStopDirection() {
-    const active = document.querySelector('.stop-dir-btn.active');
-    return active && active.dataset.dir === 'Westbound' ? 'Westbound' : 'Eastbound';
+// "Alert Me" on one direction asks one thing: how many stops away. The answer saves it.
+let alertAsk = null;
+let alertSaving = false;
+function askAlert(direction) {
+    alertAsk = alertAsk === direction ? null : direction;
+    drawChosenStop(lineView?.counted ?? null, lineView?.kind);
+}
+function drawAlertAsk(message = '') {
+    const box = document.getElementById('alert-ask');
+    if (!box) return;
+    box.hidden = !alertAsk || stopFolded;
+    if (box.hidden) return;
+    const stop = boardingStop(chosenStop, alertAsk);
+    const saved = savedStops().find(st => st.direction === alertAsk && st.stopIndex === stop);
+    box.className = `alert-ask ${alertAsk === 'Westbound' ? 'west' : 'east'}`;
+    box.innerHTML = `<p>${message || `How many stops from ${plainStopName(stop)}?`}</p>
+        <div>${[3, 5, 8, 10].map(n => `<button type="button" class="${saved?.stopsAway === n ? 'on' : ''}" ${alertSaving ? 'disabled' : ''} onclick="saveStopAlert('${alertAsk}', ${n})">${n}</button>`).join('')}</div>
+        ${saved ? `<button type="button" class="off" onclick="removeStopAlert('${saved.id}')">Turn Off</button>` : ''}`;
 }
 
-function setStopDirection(direction) {
-    document.querySelectorAll('.stop-dir-btn').forEach(b => b.classList.toggle('active', b.dataset.dir === direction));
-    showAlertStop();
-}
-
-// The alert is for the stop chosen at the top of the tile, where that direction boards.
-function showAlertStop() {
-    const name = document.getElementById('alert-stop-name');
-    if (name) name.textContent = plainStopName(boardingStop(chosenStop, currentStopDirection()));
-}
-
-function renderSavedStops() {
-    const list = document.getElementById('saved-stops');
-    if (!list) return;
-    const stops = savedStops();
-    list.innerHTML = stops.map(st => `
-        <li class="saved-stop">
-            <span class="saved-stop-text">${plainStopName(st.stopIndex)} · ${st.direction} · ${st.stopsAway} stops away</span>
-            <button type="button" class="saved-stop-remove" onclick="removeStopAlert('${st.id}')">Remove</button>
-        </li>`).join('');
-}
-
-function syncStopAlertUI() {
-    showAlertStop();
-    renderSavedStops();
-}
-
-async function saveStopAlert() {
-    const token = localStorage.getItem(PUSH_TOKEN_KEY);
-    if (!alertsWanted() || !token) {
-        setStopAlertStatus('Turn on "Alert me when..." above first.', true);
-        return;
-    }
-    const direction = currentStopDirection();
+async function saveStopAlert(direction, stopsAway) {
     const stopIndex = boardingStop(chosenStop, direction);
-    const stopsAway = Number(document.getElementById('stop-alert-distance').value);
-    const button = document.getElementById('stop-alert-save');
-    button.disabled = true;
-    setStopAlertStatus('Saving...');
-    try {
-        const res = await fetch(`${FUNCTIONS_BASE}/push-stop-alert`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token, direction, stopIndex, stopName: stopDisplayName(stopIndex), stopsAway, enabled: true })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const saved = await res.json();
-        const id = String(saved.id || `${direction}:${stopIndex}`);
-        const others = savedStops().filter(st => !(st.direction === direction && st.stopIndex === stopIndex));
-        setSavedStops([...others, { id, direction, stopIndex, stopsAway }]);
-        // Saving a stop implies the option is on.
-        const o = alertOptions(); o.stop = true; saveAlertOptions(o);
-        syncAlertUI();
-        setStopAlertStatus(`Saved. You will hear when a PCC Trolley ${direction === 'Eastbound' ? 'heading east' : 'heading west'} is within ${stopsAway} stops of ${plainStopName(stopIndex)}.`);
-        showConfirmation();
-    } catch (e) {
-        console.error('Stop alert save error:', e);
-        setStopAlertStatus('Could not save right now. Try again in a moment.', true);
-    } finally {
-        button.disabled = false;
+    alertSaving = true;
+    drawAlertAsk('Saving...');
+    const ready = await turnOnAlerts();
+    let problem = ready ? '' : (document.getElementById('alert-status').textContent || 'Could not save right now. Try again in a moment.');
+    if (ready) {
+        try {
+            const res = await fetch(`${FUNCTIONS_BASE}/push-stop-alert`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: localStorage.getItem(PUSH_TOKEN_KEY), direction, stopIndex, stopName: stopDisplayName(stopIndex), stopsAway, enabled: true })
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const saved = await res.json();
+            const others = savedStops().filter(st => !(st.direction === direction && st.stopIndex === stopIndex));
+            setSavedStops([...others, { id: String(saved.id || `${direction}:${stopIndex}`), direction, stopIndex, stopsAway }]);
+            await sendAlertChoice();
+        } catch (e) {
+            console.error('Stop alert save error:', e);
+            problem = 'Could not save right now. Try again in a moment.';
+        }
     }
+    alertSaving = false;
+    if (problem) { drawAlertAsk(problem); return; }
+    alertAsk = null;
+    holdInPlace('#stop-card', renderAlerts); // My Alerts grows above it
 }
 
 async function removeStopAlert(id) {
     const token = localStorage.getItem(PUSH_TOKEN_KEY);
-    const stops = savedStops();
-    const target = stops.find(st => String(st.id) === String(id));
-    setSavedStops(stops.filter(st => String(st.id) !== String(id)));
-    renderSavedStops();
-    setStopAlertStatus('Stop alert removed.');
+    const target = savedStops().find(st => String(st.id) === String(id));
+    setSavedStops(savedStops().filter(st => String(st.id) !== String(id)));
+    const fromStopTile = alertAsk !== null;
+    alertAsk = null;
+    holdInPlace(fromStopTile && '#stop-card', renderAlerts);
     if (!token || !target) return;
     try {
         await fetch(`${FUNCTIONS_BASE}/push-stop-alert`, {
@@ -6929,6 +6888,7 @@ async function removeStopAlert(id) {
     } catch (e) {
         console.error('Stop alert remove error:', e);
     }
+    await sendAlertChoice();
 }
 
 // ---------- App promo on the website (added 2026-08-16). Shows once the App Store listing exists. ----------

@@ -2,6 +2,19 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 8, My Alerts on top and a stop tile that folds (branch `new-first-screen`, not live, not on main)
+
+Cris on version 7: "the choose a stop tile is still super cluttered and ugly. it looks like a text/field dump. One presumably uses this once or twice, and then it would be great if it was minimizable, and clearly editable once minimized to get it out of the way... I hate that the scrolling street names go to the edge of the tile... once someone chooses their alert preferences, then they should have an alerts place at the top for whatever their alerts are... that is different than choose a stop. Can we also center the tile titles? Also, the girard trolleys dont have perpendicular wooden slats".
+
+- My Alerts is the first tile in the iPhone app and lists only what is set, one line each with a trolley picture. Edit shows the two switches (Day's First, Each New), Remove, and Add a Stop. With nothing set it is one strip with Add.
+- Choose a Stop is the stop and the answer. Done folds it to "My Stop: Broad St" with one line each way and Edit. It opens folded on later visits.
+- Alerts for a stop: "Alert Me" on a direction asks one question, how many stops away (3, 5, 8, 10), and the answer saves it. The master switch, the direction buttons, the stop menu and the Save button are gone. Notifications turn on with the first alert and off when none is left.
+- Phones that already have alerts keep them (checked with the simulator's older data). Turning on Each New turns off Day's First, since it covers it.
+- Stop names scroll inside a white window that holds three whole names, and always land on one.
+- Titles are centered. The rails have no slats; a small light runs back along them.
+- Pictures, from the simulator: `docs/new-look-draft/first-screen-draft-8.png`.
+- Checked against a stand-in server: add, change, remove, both switches, restart, nothing left turns alerts off. Wheel at 320 and 402 px, no name cut or too wide. Website shows no alerts tile. Directions check unchanged. Not checked: a real alert arriving, and the first permission prompt on a new phone.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 7, one stop tile and one trolley visual (branch `new-first-screen`, not live, not on main)
 
 Cris: "Let's settle on a design first... the appeal of the web app (and the iphone app one presumes) is that this does something clear, simple, and effective. thats why people dont use the septa app and thousands of them use this. unfortunately, this is becoming cluttered and redundant." RULE for this app: one job per tile, each fact in one place, ONE trolley visual.
