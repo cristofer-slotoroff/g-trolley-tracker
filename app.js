@@ -3498,8 +3498,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (logo) { logo.src = 'Graphics/philly-trolleys-logo.png'; logo.alt = 'Philly Trolleys'; }
         if (h1) h1.textContent = 'Philly Trolleys';
         if (sub) sub.textContent = 'Vintage PCC Trolleys on the SEPTA G Line';
-        const heroName = document.getElementById('hero-name');
-        if (heroName) heroName.textContent = 'Philly Trolleys';
+        const appTitle = document.getElementById('app-title');
+        if (appTitle) appTitle.textContent = 'Philly Trolleys';
+        initIntroToggle();
         initAlerts();
     }
 
@@ -5577,11 +5578,11 @@ let feedState = { kind: 'loading', savedAt: null };
 const LANDMARKS = [['63rd', '63rd St'], ['Wmrlnd', 'Westmoreland'], ['Broad', 'Broad St'], ['34th', 'Zoo'], ['Front', 'Front St'], ['Lncstr', 'Lancaster Av']]
     .map(([shortName, label]) => ({ label, stop: G_LINE_STOPS_SIMPLE.findIndex(st => st.shortName === shortName) }));
 
-// The rider's own stop, if they pick one at the top of the screen. Kept on this phone only.
+// The rider's own stop. Kept on this phone only. Broad St until they pick one, so the answer is never empty.
 const CHOSEN_STOP_KEY = 'pcc_chosen_stop';
 let chosenStop = (() => {
     const saved = parseInt(localStorage.getItem(CHOSEN_STOP_KEY), 10);
-    return G_LINE_STOPS_SIMPLE[saved] ? saved : -1;
+    return G_LINE_STOPS_SIMPLE[saved] ? saved : G_LINE_STOPS_SIMPLE.findIndex(stop => stop.shortName === 'Broad');
 })();
 
 const PLAIN_STOP_NAMES = {
@@ -5596,8 +5597,8 @@ function plainStopName(index) {
 
 // Cris's own trolley, and a plain bus. No transit agency logo or paint scheme ships on any screen.
 const VEHICLE_ART = {
-    pcc: { hero: 'Graphics/trolley-front.png', tile: 'Graphics/icon-192.png' },
-    bus: { hero: 'Graphics/bus-front.svg', tile: 'Graphics/bus-tile.svg' }
+    pcc: { hero: 'Graphics/trolley-front.png', tile: 'Graphics/icon-192.png', Westbound: 'Graphics/trolley-west.png', Eastbound: 'Graphics/trolley-east.png' },
+    bus: { hero: 'Graphics/bus-front.svg', tile: 'Graphics/bus-tile.svg', Westbound: 'Graphics/bus-east.svg', Eastbound: 'Graphics/bus-east.svg' } // styles.css turns the westbound bus around
 };
 
 // Trolleys, plus buses when the box is checked. Buses alone when no trolley is out.
@@ -5643,6 +5644,7 @@ function renderNowMessage(pccCount, hasBuses) {
     let title = '';
     let text = '';
     if (feedState.kind === 'none') {
+        title = isOffline() ? 'No Connection' : 'Live Feed Is Down';
         text = isOffline()
             ? 'No connection, and nothing saved yet. Trolley positions will appear once you are back online.'
             : 'SEPTA is not sending live positions right now, so we cannot tell which trolleys are out. This page checks again every minute.';
@@ -5653,19 +5655,75 @@ function renderNowMessage(pccCount, hasBuses) {
             : 'No buses detected either. Check back later!';
     }
     box.hidden = !text;
-    box.innerHTML = `${title ? `<p class="message-title">${title}</p>` : ''}<p>${text}</p>`;
+    box.innerHTML = `<h2 class="tile-head">${title}</h2><p>${text}</p>`;
 }
 
-// From the picker, or a tap on any stop on the line. A second tap on the same stop clears it.
+// From the picker, or a tap on any stop on the line.
 function setChosenStop(value, tapped = null) {
-    chosenStop = value === '' ? -1 : Number(value);
-    if (chosenStop < 0) localStorage.removeItem(CHOSEN_STOP_KEY);
-    else localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
-    // The answer above the list grows and shrinks. A tapped stop stays under the finger.
-    const rowTop = () => tapped?.isConnected ? tapped.getBoundingClientRect().top : document.querySelector(`.stop-row[data-stop="${tapped?.dataset.stop}"]`)?.getBoundingClientRect().top;
+    chosenStop = Number(value);
+    localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
+    // A tapped stop stays under the finger while the rows around it change size.
+    const rowTop = () => document.querySelector(`.stop-row[data-stop="${tapped?.dataset.stop}"]`)?.getBoundingClientRect().top;
     const before = rowTop();
     renderLineMap();
     if (tapped) window.scrollBy(0, rowTop() - before);
+}
+
+// On a phone the stops scroll sideways, west on the left like the map below. The one in the middle is
+// the rider's stop: the answer follows the finger, and the full line catches up once it lands.
+let wheelTimer = null;
+function initStopWheel() {
+    const wheel = document.getElementById('stop-wheel');
+    if (!wheel || wheel.children.length) return;
+    wheel.innerHTML = G_LINE_STOPS_SIMPLE.map((_, i) => `<button type="button" data-stop="${i}">${plainStopName(i)}</button>`).join('');
+    wheel.addEventListener('click', (event) => {
+        const name = event.target.closest('button');
+        if (name) wheel.scrollTo({ left: wheelLeft(wheel, name), behavior: 'smooth' });
+    });
+    wheel.addEventListener('scroll', () => {
+        const middle = wheel.scrollLeft + wheel.clientWidth / 2;
+        let landed = null;
+        let closest = Infinity;
+        for (const name of wheel.children) {
+            const away = Math.abs(name.offsetLeft + name.offsetWidth / 2 - middle);
+            if (away < closest) { closest = away; landed = name; }
+        }
+        const stop = Number(landed.dataset.stop);
+        if (stop === chosenStop || !wheel.clientWidth) return;
+        chosenStop = stop;
+        markWheel();
+        if (lineView) { drawChosenStop(lineView.counted, lineView.kind); drawWholeLine(lineView.placed, lineView.kind, lineView.live); }
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(() => { wheelTimer = null; setChosenStop(chosenStop); }, 180);
+    }, { passive: true });
+    new ResizeObserver(syncWheel).observe(wheel); // also when its tab is shown again
+}
+const wheelLeft = (wheel, name) => name.offsetLeft + name.offsetWidth / 2 - wheel.clientWidth / 2;
+function markWheel() {
+    for (const name of document.getElementById('stop-wheel').children) name.classList.toggle('on', Number(name.dataset.stop) === chosenStop);
+}
+function syncWheel() {
+    const wheel = document.getElementById('stop-wheel');
+    const name = wheel?.children[chosenStop];
+    if (!name || !wheel.clientWidth || wheelTimer) return; // never pulled away from a moving finger
+    markWheel();
+    const left = wheelLeft(wheel, name);
+    if (Math.abs(wheel.scrollLeft - left) > 2) wheel.scrollLeft = left;
+}
+
+// iPhone app: a tap on the header folds the blurb away, and it stays that way. The website always shows it.
+const INTRO_KEY = 'pcc_intro_folded';
+function initIntroToggle() {
+    const head = document.getElementById('intro-head');
+    const text = document.getElementById('intro-text');
+    if (!head || !text) return;
+    const show = (folded) => { text.hidden = folded; head.setAttribute('aria-expanded', String(!folded)); };
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    show(localStorage.getItem(INTRO_KEY) === '1');
+    const flip = () => { show(!text.hidden); localStorage.setItem(INTRO_KEY, text.hidden ? '1' : '0'); };
+    head.addEventListener('click', flip);
+    head.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); flip(); } });
 }
 
 // Minutes until the next vehicle at any stop on the line, in each direction.
@@ -5741,6 +5799,7 @@ const carName = (vehicle) => `${vehicle.isPCC ? '' : 'Bus '}#${vehicle.vehicle}`
 const noWrap = (text) => text.replace(/([^,]) /g, '$1&nbsp;'); // may still break after a comma
 
 let lineRun = 0;
+let lineView = null;    // what is on screen now, for the scrolling stops
 let lastMinutes = null; // the newest minutes, kept on screen while the next ones load
 async function renderLineMap() {
     const map = document.getElementById('trolley-list');
@@ -5748,15 +5807,16 @@ async function renderLineMap() {
     const cards = ['stop-card', 'where-card', 'trolley-details'].map(id => document.getElementById(id));
     if (!map || !select) return;
     if (!select.options.length) {
-        select.innerHTML = '<option value="">Choose a Stop</option>' + G_LINE_STOPS_SIMPLE
+        initStopWheel();
+        select.innerHTML = G_LINE_STOPS_SIMPLE
             .map((_, i) => `<option value="${i}">${plainStopName(i)}</option>`).join('');
     }
-    select.value = chosenStop < 0 ? '' : String(chosenStop);
+    select.value = String(chosenStop);
 
     const run = ++lineRun;
     const vehicles = feedState.kind === 'none' ? [] : vehiclesOnScreen();
     for (const card of cards) card.hidden = vehicles.length === 0;
-    if (vehicles.length === 0) { lastMinutes = null; return; }
+    if (vehicles.length === 0) { lastMinutes = null; lineView = null; return; }
 
     // Stops and minutes are always for trolleys, even with buses on the line. Buses only when no trolley is out.
     const placed = vehicles.filter(v => v.spot);
@@ -5767,8 +5827,11 @@ async function renderLineMap() {
     const live = feedState.kind === 'live';
     if (!live) lastMinutes = null;
 
+    lineView = { placed, counted: live ? counted : null, kind, live };
+    syncWheel();
     drawWholeLine(placed, kind, live);
-    drawEveryStop(map, placed, live ? counted : [], live ? 'Every Stop on the G Line' : `Where They Were at ${formatSavedAt(feedState.savedAt)}`);
+    document.getElementById('line-title').textContent = live ? 'Every Stop on the G Line' : `Every Stop, as of ${formatSavedAt(feedState.savedAt)}`;
+    drawEveryStop(map, placed, live ? counted : []);
     drawChosenStop(live ? counted : null, kind);
     const others = document.getElementById('map-others');
     const parked = trolleyData.filter(v => v.isPCC && v.inYard).map(v => `${carName(v)}: In the Yard Near 59th St`);
@@ -5795,7 +5858,7 @@ function drawChosenStop(vehicles, kind) {
     heads.innerHTML = ways.map(({ direction, side, arrow, end }) => `
         <p class="way ${side}"><b>${arrow} ${direction}</b><span>To ${end}</span></p>`).join('');
 
-    box.hidden = chosenStop < 0 || !vehicles;
+    box.hidden = !vehicles;
     if (box.hidden) return;
     box.innerHTML = ways.map(({ direction, side, arrow, stop, name, found }) => {
         const board = stop === chosenStop ? '' : `<span class="way-board">Board at ${noWrap(name)}</span>`;
@@ -5820,41 +5883,43 @@ function drawWholeLine(vehicles, kind, live) {
     const width = box.clientWidth || 330;
     const last = G_LINE_STOPS_SIMPLE.length - 1;
     const x = (pos) => pos / last * width;
-    const chipWidth = 60;
+    const carWidth = 64;
+    const rowHeight = 46;
     const lane = (direction, side) => {
         const rowEnds = [];
         const cars = vehicles.filter(v => v.direction === direction).sort((a, b) => a.spot.pos - b.spot.pos).map(vehicle => {
             const at = x(vehicle.spot.pos);
-            const left = Math.min(width - chipWidth + 14, Math.max(-14, at - chipWidth / 2));
-            let row = rowEnds.findIndex(end => left >= end + 4);
+            const left = Math.min(width - carWidth + 16, Math.max(-16, at - carWidth / 2));
+            let row = rowEnds.findIndex(end => left >= end + 2);
             if (row < 0) row = rowEnds.length;
-            rowEnds[row] = left + chipWidth;
+            rowEnds[row] = left + carWidth;
             return { vehicle, at, left, row };
         });
-        const chips = cars.map(({ vehicle, at, left, row }) => `
-            <i class="where-stem" style="left:${at.toFixed(1)}px;height:${row * 30 + 8}px"></i>
-            <button type="button" class="where-car${vehicle.isPCC ? '' : ' bus'}" style="left:${left.toFixed(1)}px;--row:${row}" onclick="goToCar('${vehicle.vehicle}')"
-                aria-label="${carName(vehicle)}, ${direction}, ${placeText(vehicle)}">${side === 'west' ? '&#9664; ' : ''}${vehicle.vehicle}${side === 'east' ? ' &#9654;' : ''}</button>`).join('');
+        // Each car stands on its line right where it is. When two are close, one is lifted on a post.
+        const art = cars.map(({ vehicle, at, left, row }) => `
+            ${row ? `<i class="where-post" style="left:${at.toFixed(1)}px;height:${row * rowHeight}px"></i>` : ''}
+            <button type="button" class="where-car ${side}" style="left:${left.toFixed(1)}px;bottom:${row * rowHeight}px" onclick="goToCar('${vehicle.vehicle}')"
+                aria-label="${carName(vehicle)}, ${direction}, ${placeText(vehicle)}"><span>${side === 'west' ? '&#9664; ' : ''}${vehicle.vehicle}${side === 'east' ? ' &#9654;' : ''}</span><img class="${vehicle.isPCC ? '' : 'bus'}" src="${VEHICLE_ART[vehicle.isPCC ? 'pcc' : 'bus'][direction]}" alt=""></button>`).join('');
         const ticks = G_LINE_STOPS_SIMPLE.map((_, i) => `<i style="left:${x(i).toFixed(1)}px"></i>`).join('');
         const dots = cars.map(({ at }) => `<b style="left:${at.toFixed(1)}px"></b>`).join('');
-        return {
-            chips: `<div class="where-cars ${side}" style="height:${Math.max(1, rowEnds.length) * 30 + 6}px">${chips || `<span>No ${kind === 'Trolley' ? 'Trolleys' : 'Buses'} ${direction}</span>`}</div>`,
-            track: `<div class="where-track ${side}">${ticks}${dots}</div>`
-        };
+        const height = cars.length ? rowEnds.length * rowHeight : 24;
+        return { height, html: `<div class="where-cars" style="height:${height}px">${art || `<em>No ${kind === 'Trolley' ? 'Trolleys' : 'Buses'} ${direction}</em>`}</div>
+            <div class="where-track ${side}">${ticks}${dots}</div>` };
     };
     const west = lane('Westbound', 'west');
     const east = lane('Eastbound', 'east');
     // Names never overlap. The rider's own stop always shows.
     const half = (label) => label.length * 3.6 + 6;
-    const mine = chosenStop < 0 ? null : { stop: chosenStop, label: plainStopName(chosenStop), mine: true };
+    const mine = { stop: chosenStop, label: plainStopName(chosenStop), mine: true };
     const place = ({ stop, label }) => Math.min(width + 12 - half(label), Math.max(half(label) - 12, x(stop)));
-    const names = mine ? [mine] : [];
+    const names = [mine];
     for (const mark of LANDMARKS) {
         if (names.every(other => Math.abs(place(mark) - place(other)) > half(mark.label) + half(other.label))) names.push(mark);
     }
-    box.innerHTML = `${west.chips}${west.track}
-        <div class="where-names">${names.map(mark => `<span class="${mark.mine ? 'mine' : ''}" style="left:${place(mark).toFixed(1)}px">${mark.label}</span>`).join('')}</div>
-        ${east.track}${east.chips}${mine ? `<i class="where-mine" style="left:${x(mine.stop).toFixed(1)}px;top:${west.chips.match(/height:(\d+)px">/)[1] - 4}px"></i>` : ''}`;
+    // The red line runs from the westbound side to the eastbound side, behind the cars.
+    box.innerHTML = `${west.html}
+        <div class="where-names"><i style="left:${x(chosenStop).toFixed(1)}px;height:${east.height + 62}px"></i>${names.map(mark => `<span class="${mark.mine ? 'mine' : ''}" style="left:${place(mark).toFixed(1)}px">${mark.label}</span>`).join('')}</div>
+        ${east.html}`;
 }
 
 function goToCar(number) {
@@ -5863,7 +5928,7 @@ function goToCar(number) {
 
 // Every stop from 63rd St down to Westmoreland, with each car between the stops it is between.
 // Westbound runs up the gold side, eastbound runs down the green side.
-function drawEveryStop(map, vehicles, counted, label) {
+function drawEveryStop(map, vehicles, counted) {
     const lanes = '<i class="lane west"></i><i class="lane east"></i>';
     const car = (vehicle) => {
         if (!vehicle) return '<span></span>';
@@ -5890,13 +5955,13 @@ function drawEveryStop(map, vehicles, counted, label) {
         return `<span>${arrow} ${found ? stopsText(found.stops) : 'None Coming'}</span>`;
     };
     const focused = document.activeElement?.closest?.('.stop-row')?.dataset.stop;
-    map.innerHTML = `<div class="label-row">${lanes}<p id="line-label">${label}</p></div>${carsAfter(-1)}` + G_LINE_STOPS_SIMPLE.map((info, stop) => {
+    map.innerHTML = `<div class="label-row">${lanes}</div>${carsAfter(-1)}` + G_LINE_STOPS_SIMPLE.map((info, stop) => {
         const transfer = info.transferLines?.[0][0];
         const big = transfer || info.isTerminal;
         const none = (direction) => servesStop(stop, direction) ? '' : ' none';
         return `
             <div class="stop-row${big ? ' big' : ''}${stop === chosenStop ? ' mine' : ''}" data-stop="${stop}"><i class="lane west${none('Westbound')}"></i><i class="lane east${none('Eastbound')}"></i>
-                <button type="button" class="stop-name" aria-pressed="${stop === chosenStop}" onclick="setChosenStop(${stop === chosenStop ? "''" : stop}, this.closest('.stop-row'))">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</button>
+                <button type="button" class="stop-name" aria-pressed="${stop === chosenStop}" onclick="setChosenStop(${stop}, this.closest('.stop-row'))">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</button>
                 ${stop === chosenStop && counted.length ? `<p class="stop-answer">${answer('Westbound', '&#9650;')}${answer('Eastbound', '&#9660;')}</p>` : ''}
             </div>${carsAfter(stop)}`;
     }).join('');

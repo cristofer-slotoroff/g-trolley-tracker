@@ -38,9 +38,12 @@
     <section class="hero" id="hero" data-tab="now">
         <div class="hero-sky">
             <div class="hero-inner">
-                <p class="hero-name" id="hero-name">G Trolley Tracker</p>
                 <p class="hero-count" id="hero-count" aria-live="polite"><span class="hero-words">Checking for<br>PCC Trolleys...</span></p>
-                <img id="hero-art" class="hero-art" src="Graphics/trolley-front.png" alt="">
+                <!-- The overhead wire runs the width of the screen and rests on the pole. -->
+                <div class="hero-trolley">
+                    <svg class="hero-wire" viewBox="-1200 -40 2400 80" width="2400" height="80" aria-hidden="true"><path d="M-1200 -22Q-560 12 0 0T1200 -34"/></svg>
+                    <img id="hero-art" class="hero-art" src="Graphics/trolley-front.png" alt="">
+                </div>
             </div>
         </div>
         <div class="hero-band">
@@ -58,11 +61,19 @@
             <p class="subtitle">SEPTA Girard Avenue Line</p>
         </header>
 
-        <section class="now-card stop-card" id="stop-card" data-tab="now">
-            <div class="stop-head">
-                <label for="chosen-stop">Your Stop</label>
-                <select id="chosen-stop" onchange="setChosenStop(this.value)"></select>
+        <section class="now-card intro-card" data-tab="now">
+            <div class="tile-head" id="intro-head"><h1 id="app-title">G Trolley Tracker</h1><svg class="native-only" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 6.5l5-5 5 5"/></svg></div>
+            <div class="intro-text" id="intro-text">
+                <p>Track and ride vintage PCC Trolleys running on the SEPTA Metro G (Rt. 15) Line. Get directions to ride a PCC Trolley from anyplace within the SEPTA Metro / Regional Rail Network.</p>
+                <p>PCC Trolleys tend to run from early morning into early evening. When no trolleys are running, you will see buses servicing the route. Tap "See Trolley Analytics" to explore service patterns, the trolley roster, and the record books.</p>
             </div>
+        </section>
+
+        <section class="now-card stop-card" id="stop-card" data-tab="now">
+            <h2 class="tile-head" id="stop-title">Choose a Stop</h2>
+            <!-- Phones get the scrolling stops, everything else the list. -->
+            <div class="stop-wheel" id="stop-wheel" role="group" aria-labelledby="stop-title"></div>
+            <select id="chosen-stop" aria-labelledby="stop-title" onchange="setChosenStop(this.value)"></select>
             <div class="ways stop-result" id="stop-result" aria-live="polite" hidden></div>
         </section>
 
@@ -70,23 +81,23 @@
 
         <!-- The whole line in one look: every car where it is now, west on the left. -->
         <section class="now-card where-card" id="where-card" data-tab="now" hidden>
-            <h2 class="where-title" id="where-title">Where the Trolleys Are Now</h2>
+            <h2 class="tile-head" id="where-title">Where the Trolleys Are Now</h2>
             <div class="whole-line" id="whole-line"></div>
         </section>
 
         <!-- Website only: appears by itself once the iPhone app is live on the App Store (checked in app.js). -->
-        <a class="app-promo web-only" id="app-promo" href="https://apps.apple.com/app/id6802036569" target="_blank" rel="noopener" hidden>
-            <img src="Graphics/philly-trolleys-logo.png" alt="" class="app-promo-icon">
-            <span class="app-promo-text">
-                <strong>Get the iPhone App: $4.99 One Time, No Subscription.</strong>
+        <a class="now-card app-promo web-only" id="app-promo" href="https://apps.apple.com/app/id6802036569" target="_blank" rel="noopener" hidden>
+            <strong class="tile-head">Get the iPhone App: $4.99 One Time, No Subscription.</strong>
+            <span class="app-promo-body">
+                <img src="Graphics/philly-trolleys-logo.png" alt="" class="app-promo-icon">
                 <span>Custom PCC Trolley Alerts, Widgets, and Offline Mode.</span>
+                <span class="app-promo-arrow">&rarr;</span>
             </span>
-            <span class="app-promo-arrow">&rarr;</span>
         </a>
 
         <!-- The whole G Line, 63rd St at the top. Westbound runs up the gold side, eastbound runs down the green side. -->
         <section class="now-card map-card" id="trolley-details" data-tab="now">
-            <h2 class="visually-hidden" id="trolley-section-title">PCC Trolleys Running Now</h2>
+            <h2 class="tile-head" id="line-title">Every Stop on the G Line</h2>
             <div class="ways map-heads" id="map-heads"></div>
             <div id="trolley-list" class="line-map"></div>
             <p id="map-others" class="map-others" hidden></p>
@@ -94,11 +105,6 @@
                 <input type="checkbox" id="show-buses-checkbox" onchange="toggleBusVisibility()">
                 <span>See buses on the G Line too?</span>
             </label>
-        </section>
-
-        <section class="card intro-card" data-tab="now">
-            <p>Track and ride vintage PCC Trolleys running on the SEPTA Metro G (Rt. 15) Line. Get directions to ride a PCC Trolley from anyplace within the SEPTA Metro / Regional Rail Network.</p>
-            <p>PCC Trolleys tend to run from early morning into early evening. When no trolleys are running, you will see buses servicing the route. Tap "See Trolley Analytics" to explore service patterns, the trolley roster, and the record books.</p>
         </section>
 
         <!-- Trolley alerts (iPhone app only; hidden on the website) -->

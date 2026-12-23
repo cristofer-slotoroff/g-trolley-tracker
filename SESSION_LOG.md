@@ -2,6 +2,19 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 6, his notes from the phone (branch `new-first-screen`, not live, not on main)
+
+His notes, all built: the original little trolley icons back on "Where the Trolleys Are Now" with the arrows kept; a light blue header with black text on every tile; a wire on the trolley pole; the app title out of the spot right above "4 Trolleys Out Now"; "Your Stop" renamed "Choose a Stop" in the tile header; stops that scroll and adjust where they land on a phone; the blurb at the top, minimizable in the iPhone app and not on the website.
+
+- The app title is now the header of the blurb tile ("Philly Trolleys" in the app, "G Trolley Tracker" on the website).
+- Icons: `trolley-east.png` and `trolley-west.png` are cut from his two original drawings (the westbound "G" was backwards and is fixed). `bus-east.svg` is a new plain bus to match, turned around for westbound.
+- Phones scroll the stops sideways, west on the left like the map. The answer and the map follow the finger, the full list catches up on landing. Computers get the dropdown. Everyone starts on Broad St until they pick.
+- The folded blurb is remembered (`pcc_intro_folded`).
+- Picture, from the simulator: `docs/new-look-draft/first-screen-draft-6.png`.
+- Checked: iPhone 17 Pro simulator (fold, scroll and land), 320, 402 and 1200 px, live buses, feed down, tap to choose, Directions check unchanged.
+- OPEN, his words: the second paragraph of the blurb says 'Tap "See Trolley Analytics"', and that button is now the Analytics tab. Asked him.
+- Stay on this screen until he says to move on.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 5, a plain stop list (branch `new-first-screen`, not live, not on main)
 
 Cris on version 4: "the screen at left makes sense. holy hell the one on the right is confusing." The left is the top of the screen: keep it as it is. The right was the stop list with a count beside every stop, each way.

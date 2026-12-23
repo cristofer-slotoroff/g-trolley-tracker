@@ -1197,36 +1197,14 @@ footer .disclaimer,
 }
 
 /* App promo strip on the website (2026-08-16). Hidden until the App Store listing is live. */
-.app-promo {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    background: var(--sky);
-    color: var(--ink);
-    text-decoration: none;
-    border-radius: 16px;
-    padding: 10px 14px;
-    margin-bottom: 12px;
-}
+.app-promo { display: block; color: var(--ink); text-decoration: none; }
+.app-promo-body { display: flex; align-items: center; gap: 14px; padding: 10px 14px; font-size: 0.95rem; line-height: 1.4; text-wrap: balance; }
 
 .app-promo-icon {
     width: 48px;
     height: 48px;
     border-radius: 11px;
     flex-shrink: 0;
-}
-
-.app-promo-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 0.9rem;
-    line-height: 1.35;
-    text-wrap: balance;
-}
-
-.app-promo-text strong {
-    font-weight: 700;
 }
 
 .app-promo-arrow {
@@ -2838,13 +2816,16 @@ body[data-screen="now"] .safe-top { background: var(--sky); }
 
 .hero { margin-top: calc(-1 * env(safe-area-inset-top)); color: var(--ink); }
 /* The app icon made wide: sky above, gold ground below, the trolley standing on it. */
-.hero-sky { background: linear-gradient(var(--sky) calc(100% - 28px), var(--band) 0); padding-top: env(safe-area-inset-top); }
-.hero-inner { position: relative; max-width: 600px; height: 118px; margin: 0 auto; padding: 12px 20px 0; }
-.hero-name { font-size: 0.95rem; font-weight: 700; }
-.hero-count { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
-.hero-number { font-size: 3.5rem; font-weight: 800; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
-.hero-words { font-size: 1.25rem; font-weight: 800; line-height: 1.15; }
-.hero-art { position: absolute; right: 36px; bottom: 10px; height: 98px; width: auto; }
+.hero-sky { overflow: hidden; background: linear-gradient(var(--sky) calc(100% - 28px), var(--band) 0); padding-top: env(safe-area-inset-top); }
+.hero-inner { position: relative; max-width: 600px; height: 122px; margin: 0 auto; padding: 24px 20px 0; }
+.hero-count { display: flex; align-items: center; gap: 12px; }
+.hero-number { font-size: 4.2rem; font-weight: 800; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.hero-words { font-size: 1.5rem; font-weight: 800; line-height: 1.12; }
+.hero-trolley { position: absolute; right: 34px; bottom: 10px; }
+.hero-art { display: block; height: 104px; width: auto; }
+/* 0,0 in the drawing is the ball on top of the pole. */
+.hero-wire { position: absolute; left: calc(24px - 1200px); top: calc(2.5px - 40px); max-width: none; pointer-events: none; }
+.hero-wire path { fill: none; stroke: #4a5358; stroke-width: 2; }
 
 .hero-band { background: var(--band); }
 .hero .status-bar { max-width: 600px; margin: 0 auto; padding: 0 20px 10px; background: none; border: 0; border-radius: 0; gap: 12px; }
@@ -2857,15 +2838,33 @@ body[data-screen="now"] .safe-top { background: var(--sky); }
 .now-card { background: var(--paper); color: var(--ink); border-radius: 16px; margin-bottom: 12px; overflow: clip; display: flow-root; }
 body[data-screen="now"] .container { padding: 12px; }
 
-.stop-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
-.stop-head label { font-size: 1rem; font-weight: 800; white-space: nowrap; }
-.stop-head select {
-    flex: 1; min-width: 0; min-height: 44px; font: inherit; font-size: 1rem; font-weight: 800; color: var(--plate-red);
+/* Every tile opens with the same light blue header. */
+.tile-head { display: block; margin: 0; padding: 10px 14px; background: var(--sky); color: #000; font-size: 1.05rem; font-weight: 800; line-height: 1.25; text-align: left; text-wrap: balance; }
+.stop-card select {
+    display: block; width: calc(100% - 18px); margin: 9px; min-height: 44px; font: inherit; font-size: 1.05rem; font-weight: 800; color: var(--plate-red);
     background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a1f2b' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center / 12px;
     border: 1.5px solid var(--ink); border-radius: 9px; padding: 6px 34px 6px 12px; -webkit-appearance: none; appearance: none; text-overflow: ellipsis;
 }
-.message-card { padding: 14px 16px; text-align: center; line-height: 1.45; text-wrap: balance; }
-.message-title { font-weight: 800; margin-bottom: 4px; }
+.stop-wheel { display: none; }
+@media (hover: none) and (pointer: coarse) {
+    .stop-card select { display: none; }
+    .stop-wheel { position: relative; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 9px 50%; scrollbar-width: none; -webkit-user-select: none; user-select: none; }
+    .stop-wheel::-webkit-scrollbar { display: none; }
+}
+.stop-wheel button { flex: none; scroll-snap-align: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 1.15rem; font-weight: 800; white-space: nowrap; }
+.stop-wheel button.on { background: var(--plate-red); color: #fff; }
+
+.intro-card h1 { font: inherit; }
+.intro-card .tile-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.intro-card .tile-head svg { width: 15px; height: 10px; fill: none; stroke: #000; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.intro-card .tile-head[aria-expanded="false"] svg { transform: scaleY(-1); }
+.intro-card .tile-head[role="button"] { min-height: 46px; cursor: pointer; }
+.intro-card .intro-text { padding: 11px 14px 13px; }
+.now-card.intro-card p { margin: 0; color: var(--ink); font-size: 0.95rem; line-height: 1.45; text-align: left; text-wrap: pretty; }
+.now-card.intro-card p + p { margin-top: 8px; }
+
+.message-card p { padding: 11px 14px 13px; line-height: 1.45; text-wrap: pretty; }
+
 
 /* Two halves, one for each way. The heads stay in view while the line scrolls. */
 .ways { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -2874,7 +2873,7 @@ body[data-screen="now"] .container { padding: 12px; }
 .way.east { background: var(--east); color: #fff; text-align: right; }
 .way b { font-size: 1.05rem; font-weight: 800; }
 .way span { font-size: 0.85rem; font-weight: 600; }
-.stop-result .way { padding: 10px 12px 11px; gap: 2px; white-space: normal; text-wrap: balance; }
+.stop-result .way { min-height: 140px; padding: 10px 12px 11px; gap: 2px; white-space: normal; text-wrap: balance; }
 .stop-result b { white-space: nowrap; }
 .stop-result .way-stops { font-size: 1rem; font-weight: 800; white-space: nowrap; }
 .stop-result strong { font-size: 2.1rem; font-weight: 800; line-height: 1.05; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
@@ -2890,7 +2889,7 @@ body[data-screen="now"] .container { padding: 12px; }
 .stop-row { min-height: 31px; padding: 0 var(--lane); justify-items: center; }
 .stop-row.big { min-height: 42px; }
 .car-row { grid-template-columns: 1fr 1fr; gap: 8px; }
-.label-row { padding: 10px var(--lane) 4px; font-size: 0.85rem; font-weight: 700; text-align: center; }
+.label-row { height: 10px; }
 .lane { position: absolute; top: 0; bottom: 0; width: var(--lane); }
 .lane.west { left: 0; background: var(--west); }
 .lane.east { right: 0; background: var(--east); }
@@ -2913,31 +2912,26 @@ body[data-screen="now"] .container { padding: 12px; }
 .stop-row.mine .stop-name { width: 100%; padding: 8px 10px 34px; font-size: 1.1rem; font-weight: 800; background: var(--plate-red); border: 0; border-radius: 10px; color: #fff; }
 .stop-answer { position: absolute; left: calc(var(--lane) + 14px); right: calc(var(--lane) + 14px); bottom: 14px; display: flex; justify-content: space-between; gap: 8px; color: #fff; font-size: 0.9rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
 /* The whole line in one look. West is left. */
-.where-card { padding: 12px 24px 12px; }
-.where-title { margin: 0 -10px 4px; font-size: 1rem; font-weight: 800; }
-.whole-line { position: relative; }
+.whole-line { position: relative; margin: 8px 26px 16px; }
 .where-cars { position: relative; }
-.where-cars > span { position: absolute; left: -10px; font-size: 0.82rem; font-weight: 700; }
-.where-cars.west > span { bottom: 10px; }
-.where-cars.east > span { top: 10px; }
-.where-car { position: absolute; z-index: 1; width: 60px; height: 26px; padding: 0; border: 1.5px solid var(--ink); border-radius: 7px; font: inherit; font-size: 0.8rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
-.where-cars.west .where-car { bottom: calc(8px + var(--row) * 30px); background: var(--west); color: var(--ink); }
-.where-cars.east .where-car { top: calc(8px + var(--row) * 30px); background: var(--east); color: #fff; }
-.where-cars .where-car.bus { background: #fff; color: var(--ink); }
-.where-stem { position: absolute; width: 2px; margin-left: -1px; background: var(--ink); }
-.where-cars.west .where-stem { bottom: 0; }
-.where-cars.east .where-stem { top: 0; }
-.where-track { position: relative; height: 12px; }
-.where-track::before { content: ""; position: absolute; inset: 0 -14px; }
+.where-cars em { position: absolute; left: -16px; bottom: 5px; font-size: 0.85rem; font-weight: 700; font-style: normal; }
+.where-car { position: absolute; z-index: 1; width: 64px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; line-height: 1; cursor: pointer; }
+.where-car span { display: table; margin: 0 auto; padding: 0 3px; background: var(--paper); font-size: 0.82rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.where-car img { display: block; width: 64px; height: 27.5px; margin-top: 1px; }
+.where-car img.bus { width: 58px; height: 22.2px; margin: 6px 3px 0; }
+.where-car.west img.bus { transform: scaleX(-1); }
+.where-post { position: absolute; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); }
+.where-track { position: relative; z-index: 1; height: 13px; }
+.where-track::before { content: ""; position: absolute; inset: 0 -16px; }
 .where-track.west::before { background: var(--west); clip-path: polygon(0 50%, 11px 0, 100% 0, 100% 100%, 11px 100%); }
 .where-track.east::before { background: var(--east); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%); }
-.where-track i { position: absolute; top: 4px; width: 2px; height: 4px; margin-left: -1px; background: var(--ink); }
+.where-track i { position: absolute; top: 4.5px; width: 2px; height: 4px; margin-left: -1px; background: var(--ink); }
 .where-track.east i { background: #fff; }
-.where-track b { position: absolute; z-index: 2; top: -2px; width: 16px; height: 16px; margin-left: -8px; box-sizing: border-box; border: 3.5px solid var(--ink); border-radius: 50%; background: #fff; }
-.where-names { position: relative; height: 26px; }
-.where-names span { position: absolute; z-index: 1; top: 3px; transform: translateX(-50%); padding: 0 5px; line-height: 20px; border-radius: 5px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.where-track b { position: absolute; top: 0.5px; width: 12px; height: 12px; margin-left: -6px; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 50%; background: #fff; }
+.where-names { position: relative; height: 28px; margin-bottom: 8px; }
+.where-names span { position: absolute; z-index: 1; top: 5px; transform: translateX(-50%); padding: 0 5px; line-height: 20px; border-radius: 5px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
 .where-names .mine { background: var(--plate-red); color: #fff; font-weight: 800; }
-.where-mine { position: absolute; width: 4px; height: 58px; margin-left: -2px; border-radius: 2px; background: var(--plate-red); }
+.where-names i { position: absolute; top: -13px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--plate-red); }
 
 .map-car { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 3px 0; padding: 4px; border-radius: 12px; }
 .map-car.west { background: var(--west); color: var(--ink); }
