@@ -2884,9 +2884,9 @@ body[data-screen="now"] .container { padding: 12px; }
 .stop-result { margin: 0 9px 9px; border-radius: 10px; overflow: hidden; }
 
 /* A lane down each edge: gold runs up, green runs down. A white dot is a stop. */
-.line-map { --lane: 30px; --mid: 136px; padding: 0 9px 12px; }
+.line-map { --lane: 30px; padding: 0 9px 12px; }
 .label-row, .stop-row, .car-row { position: relative; display: grid; align-items: center; }
-.stop-row { grid-template-columns: minmax(0, 1fr) var(--mid) minmax(0, 1fr); min-height: 31px; padding: 0 var(--lane); justify-items: center; }
+.stop-row { min-height: 31px; padding: 0 var(--lane); justify-items: center; }
 .stop-row.big { min-height: 42px; }
 .car-row { grid-template-columns: 1fr 1fr; gap: 8px; }
 .label-row { padding: 10px var(--lane) 4px; font-size: 0.85rem; font-weight: 700; text-align: center; }
@@ -2897,12 +2897,8 @@ body[data-screen="now"] .container { padding: 12px; }
 .stop-row .lane::after { content: ""; position: absolute; top: calc(50% - 5px); left: calc(50% - 5px); width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
 .stop-row .lane.none::after { display: none; }
 .stop-row.big .lane::after { top: calc(50% - 8px); left: calc(50% - 8px); width: 16px; height: 16px; border-width: 3px; }
-.stop-row:nth-child(3n) .lane::before, .car-row .lane::before { content: ""; position: absolute; top: -5px; left: calc(50% - 7px); width: 14px; height: 9px; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.car-row .lane::before { top: calc(50% - 5px); }
-.stop-row:nth-child(3n) .lane.east::before, .car-row .lane.east::before { background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.line-count.west { justify-self: end; padding-right: 12px; }
-.line-count.east { justify-self: start; padding-left: 12px; }
-.line-count { font-size: 1.1rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stop-row:not(.mine) + .stop-row:not(.mine):nth-child(3n) .lane::before { content: ""; position: absolute; top: -5px; left: calc(50% - 7px); width: 14px; height: 9px; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.stop-row:not(.mine) + .stop-row:not(.mine):nth-child(3n) .lane.east::before { background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 
 /* The name is the button, and the whole row takes the tap. */
 .stop-name { font: inherit; font-size: 0.92rem; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0 9px; line-height: 27px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
@@ -2912,9 +2908,10 @@ body[data-screen="now"] .container { padding: 12px; }
 .stop-name .line-B { background: #b9460f; }
 .stop-name .line-L { background: #0b5ca8; }
 .stop-name .line-T { background: #0a7a3c; }
-.stop-row.mine .stop-name { font-weight: 800; background: var(--plate-red); border-color: var(--plate-red); color: #fff; }
-.stop-row.mine .line-count { font-size: 1.4rem; color: var(--plate-red); }
-
+.stop-row.mine { padding: 4px calc(var(--lane) + 6px); }
+.stop-row.mine .stop-name { width: 100%; padding: 8px 10px 34px; font-size: 1.1rem; font-weight: 800; background: var(--plate-red); border: 0; border-radius: 10px; color: #fff; }
+.stop-answer { position: absolute; left: calc(var(--lane) + 14px); right: calc(var(--lane) + 14px); bottom: 14px; display: flex; justify-content: space-between; gap: 8px; color: #fff; font-size: 0.9rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.stop-row.mine 
 /* The whole line in one look. West is left. */
 .where-card { padding: 12px 24px 12px; }
 .where-title { margin: 0 -10px 4px; font-size: 1rem; font-weight: 800; }
@@ -2949,7 +2946,7 @@ body[data-screen="now"] .container { padding: 12px; }
 .map-car p { min-width: 0; line-height: 1.2; }
 .map-car b { display: block; font-size: 1rem; font-weight: 800; white-space: nowrap; }
 .map-car span { display: block; font-size: 0.82rem; font-weight: 600; }
-@media (max-width: 359px) { .line-map { --lane: 22px; --mid: 116px; } .line-count { font-size: 1rem; } .map-car img { width: 34px; height: 34px; } .map-car b { font-size: 0.9rem; } .way { padding: 8px 9px; } .way b { font-size: 0.95rem; } .way span { font-size: 0.78rem; } .stop-result .way { padding: 9px; } .stop-result .way-stops { font-size: 0.85rem; } .stop-result strong { font-size: 1.7rem; } }
+@media (max-width: 359px) { .line-map { --lane: 22px; } .stop-answer { font-size: 0.75rem; }  .map-car img { width: 34px; height: 34px; } .map-car b { font-size: 0.9rem; } .way { padding: 8px 9px; } .way b { font-size: 0.95rem; } .way span { font-size: 0.78rem; } .stop-result .way { padding: 9px; } .stop-result .way-stops { font-size: 0.85rem; } .stop-result strong { font-size: 1.7rem; } }
 .map-others { padding: 8px 16px; font-size: 0.85rem; font-weight: 600; text-align: center; }
 .map-card .show-buses-label { margin: 0; padding: 12px 16px; border-top: 1px solid var(--paper-line); color: var(--ink); font-size: 0.95rem; font-weight: 600; }
 .map-card .show-buses-label span { opacity: 1; }

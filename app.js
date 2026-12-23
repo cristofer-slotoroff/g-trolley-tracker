@@ -5764,7 +5764,7 @@ async function renderLineMap() {
     if (!live) lastMinutes = null;
 
     drawWholeLine(placed, kind, live);
-    drawEveryStop(map, placed, live ? counted : [], live ? `Stops Until the Next ${kind}` : `Where They Were at ${formatSavedAt(feedState.savedAt)}`);
+    drawEveryStop(map, placed, live ? counted : [], live ? 'Every Stop on the G Line' : `Where They Were at ${formatSavedAt(feedState.savedAt)}`);
     drawChosenStop(live ? counted : null, kind);
     const others = document.getElementById('map-others');
     const parked = trolleyData.filter(v => v.isPCC && v.inYard).map(v => `${carName(v)}: In the Yard Near 59th St`);
@@ -5788,8 +5788,8 @@ function drawChosenStop(vehicles, kind) {
             return { direction, side, arrow, end, stop, name: stop < 0 ? '' : plainStopName(stop), found: vehicles && stop >= 0 ? nextCarTo(stop, direction, vehicles) : null };
         });
 
-    heads.innerHTML = ways.map(({ direction, side, arrow, end, name, found }) => `
-        <p class="way ${side}"><b>${arrow} ${direction}</b><span>${found ? `${stopsText(found.stops).replace(' Away', '')}${found.stops ? ` to ${name}` : ` at ${name}`}` : `To ${end}`}</span></p>`).join('');
+    heads.innerHTML = ways.map(({ direction, side, arrow, end }) => `
+        <p class="way ${side}"><b>${arrow} ${direction}</b><span>To ${end}</span></p>`).join('');
 
     box.hidden = chosenStop < 0 || !vehicles;
     if (box.hidden) return;
@@ -5879,9 +5879,11 @@ function drawEveryStop(map, vehicles, counted, label) {
         return Array.from({ length: Math.max(west.length, east.length) }, (_, k) => `
             <div class="car-row">${lanes}${car(west[k])}${car(east[k])}</div>`).join('');
     };
-    const count = (stop, direction) => {
+    // Only the rider's own stop says how far away the next car is, and it says it in words.
+    const answer = (direction, arrow) => {
+        const stop = boardingStop(chosenStop, direction);
         const found = nextCarTo(stop, direction, counted);
-        return `<span class="line-count ${direction === 'Westbound' ? 'west' : 'east'}">${!found ? '' : found.stops === 0 ? 'Here' : found.stops}</span>`;
+        return `<span>${arrow} ${found ? stopsText(found.stops) : 'None Coming'}</span>`;
     };
     const focused = document.activeElement?.closest?.('.stop-row')?.dataset.stop;
     map.innerHTML = `<div class="label-row">${lanes}<p id="line-label">${label}</p></div>${carsAfter(-1)}` + G_LINE_STOPS_SIMPLE.map((info, stop) => {
@@ -5890,9 +5892,8 @@ function drawEveryStop(map, vehicles, counted, label) {
         const none = (direction) => servesStop(stop, direction) ? '' : ' none';
         return `
             <div class="stop-row${big ? ' big' : ''}${stop === chosenStop ? ' mine' : ''}" data-stop="${stop}"><i class="lane west${none('Westbound')}"></i><i class="lane east${none('Eastbound')}"></i>
-                ${count(stop, 'Westbound')}
                 <button type="button" class="stop-name" aria-pressed="${stop === chosenStop}" onclick="setChosenStop(${stop === chosenStop ? "''" : stop})">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</button>
-                ${count(stop, 'Eastbound')}
+                ${stop === chosenStop && counted.length ? `<p class="stop-answer">${answer('Westbound', '&#9650;')}${answer('Eastbound', '&#9660;')}</p>` : ''}
             </div>${carsAfter(stop)}`;
     }).join('');
     if (focused !== undefined) map.querySelector(`.stop-row[data-stop="${focused}"] .stop-name`)?.focus({ preventScroll: true });

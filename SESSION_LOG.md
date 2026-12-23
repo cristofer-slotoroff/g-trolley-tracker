@@ -2,6 +2,16 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 5, a plain stop list (branch `new-first-screen`, not live, not on main)
+
+Cris on version 4: "the screen at left makes sense. holy hell the one on the right is confusing." The left is the top of the screen: keep it as it is. The right was the stop list with a count beside every stop, each way.
+
+- The stop list is now names only, with the trolleys between them. No number columns.
+- Only the rider's own stop says how far away the next trolley is, in words, on its red card ("3 Stops Away", "None Coming").
+- The heads over the list always read "To 63rd St" and "To Westmoreland".
+- Picture: `docs/new-look-draft/first-screen-draft-5.png`. Checked at 320, 375, 402 and 1200 px, live buses, feed down, tap to choose, Directions check unchanged. Not checked: live trolleys, iPhone simulator.
+- Waiting on his reaction. Next: Directions.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 4, position first (branch `new-first-screen`, not live, not on main)
 
 Cris on version 3: "this is a much better design. i like this a lot more. it is still not the finished article though... the actual stops are not there.... like this tells you time, but trolleys are delayed by stuff all the time... and it is not easy to tell from this visualization the literal most key piece of info: where the trolley actually is now, where it's going, and how many stops until wherever you want to know". Waiting on his reaction to version 4.
