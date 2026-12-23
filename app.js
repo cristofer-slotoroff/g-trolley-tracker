@@ -179,6 +179,7 @@ const G_LINE_STOPS_FULL = [
     { stopId: '20978', name: 'Front-Girard', shortName: 'Front', lng: -75.136358, isTransfer: true, transferLines: ['L'] },
     { stopId: '342', name: 'Front-Girard', shortName: 'Front', lng: -75.136075, isTransfer: true, transferLines: ['L'] },
     { stopId: '21098', name: 'Girard Av & Frankford Av', shortName: 'Frnk Av', lng: -75.134244 },
+    { stopId: '20991', name: 'Girard Av & Frankford Av', shortName: 'Frnk Av', lng: -75.134397 },
     { stopId: '31540', name: 'Frankford Av & Girard Av', shortName: 'Frnk Av', lng: -75.134493 },
     { stopId: '481', name: 'Frankford Av & Girard Av', shortName: 'Frnk Av', lng: -75.134351 },
     { stopId: '31347', name: 'Frankford-Delaware', shortName: 'Frnkfd', lng: -75.134154 },
@@ -278,6 +279,108 @@ const G_LINE_STOPS_SIMPLE = [
     { name: 'Allegheny Av', shortName: 'Alghny' },
     { name: 'Richmond-Westmoreland', shortName: 'Wmrlnd', isTerminal: true }
 ];
+
+// ---------- Where a car is, and the stops still ahead of it (2026-12-23) ----------
+// Position comes from the car's own GPS. SEPTA's "next stop" can trail the car by several stops,
+// so it is used only when the GPS point is missing or off the line.
+// Longitude alone places a car: it rises at every stop from 63rd St to Westmoreland.
+const STOP_LNG = G_LINE_STOPS_SIMPLE.map(({ shortName }) => {
+    const same = G_LINE_STOPS_FULL.filter(stop => stop.shortName === shortName);
+    return same.reduce((sum, stop) => sum + stop.lng, 0) / same.length;
+});
+const AT_STOP_DEGREES = 0.0005; // about 45 yards
+
+// The trolley yard near 59th St, a block south of the line. Cars parked there still send a position and a
+// destination: 3% of all readings in the tracker's history. They are not out on the line.
+const inYard = (lat, lng) => Math.hypot((lat - 39.96733) * 111000, (lng + 75.23709) * 85100) < 200;
+
+// The two directions do not make the same stops, and only some trips swing down to Frankford-Delaware
+// and back (checked against SEPTA's trip lists on 2026-12-23).
+const BRANCH_STOP = G_LINE_STOPS_SIMPLE.findIndex(stop => stop.shortName === 'Frnkfd');
+const NOT_SERVED = { Westbound: ['Lncstr'], Eastbound: ['49th', '33rd', '4th'] };
+const USUAL_ROUTE = Object.fromEntries(['Westbound', 'Eastbound'].map(direction => {
+    const stops = G_LINE_STOPS_SIMPLE.map((_, i) => i)
+        .filter(i => i !== BRANCH_STOP && !NOT_SERVED[direction].includes(G_LINE_STOPS_SIMPLE[i].shortName));
+    return [direction, direction === 'Westbound' ? stops.reverse() : stops];
+}));
+
+// Each trip's own stops, in order, from SEPTA. Kept ten minutes, since SEPTA can skip a stop mid-trip.
+const tripRoutes = new Map();
+async function loadTripRoutes(vehicles) {
+    const old = Date.now() - 10 * 60000;
+    const ids = [...new Set(vehicles.map(v => String(v.tripId)))].filter(id => /^\d{2,}$/.test(id) && !(tripRoutes.get(id)?.at > old));
+    if (!ids.length) return;
+    try {
+        const response = await appFetch(`${CONFIG.API_BASE}?type=trips&ids=${ids.join(',')}`);
+        const { trips = {} } = response.ok ? await response.json() : {};
+        for (const [id, stopIds] of Object.entries(trips)) {
+            const route = stopIds.map(getStopIndexFromId).filter((stop, i, all) => stop >= 0 && stop !== all[i - 1]);
+            if (route.length > 10) tripRoutes.set(id, { at: Date.now(), route });
+        }
+    } catch (error) {
+        console.error('Trip stops not loaded:', error); // the usual stop order stands in
+    }
+}
+
+// The stops of this car's trip, in the order it makes them.
+function routeOf(vehicle) {
+    const own = tripRoutes.get(String(vehicle.tripId))?.route;
+    if (own) return own;
+    // No trip list: the usual stops, ending where the sign on the car says.
+    const end = G_LINE_STOPS_SIMPLE.findIndex(stop => stop.name.toLowerCase() === String(vehicle.destination || '').trim().toLowerCase());
+    const usual = USUAL_ROUTE[vehicle.direction];
+    if (end === BRANCH_STOP) return [...usual.slice(0, usual.indexOf(BRANCH_STOP - 1) + 1), BRANCH_STOP];
+    return usual.includes(end) ? usual.slice(0, usual.indexOf(end) + 1) : usual;
+}
+
+// next: the stop it reaches next (the stop itself while it is there). at: standing at that stop.
+// near: the closest stop. pos: how far along the line, in stops, 0 at 63rd St.
+// ahead: every stop still to come, in order.
+function placeVehicle(vehicle) {
+    vehicle.spot = null;
+    vehicle.inYard = inYard(Number(vehicle.lat), Number(vehicle.lng));
+    if (vehicle.direction === 'Unknown' || vehicle.inYard) return;
+    const route = routeOf(vehicle);
+    const west = vehicle.direction === 'Westbound';
+    const x = Number(vehicle.lng);
+    const y = Number(vehicle.lat);
+    const lastStop = STOP_LNG.length - 1;
+    const onLine = y > 39.963 && y < 39.99 && x > STOP_LNG[0] - 0.004 && x < STOP_LNG[lastStop] + 0.004;
+    const set = (step, near, at, pos) => {
+        // Waiting: still at the first stop of its trip, often for 15 minutes.
+        vehicle.spot = { next: route[step], near, at, pos, waiting: at && step === 0 };
+        vehicle.ahead = route.slice(step);
+        vehicle.endsAt = route[route.length - 1];
+        // Every screen counts from the same place.
+        vehicle.nextStopId = G_LINE_STOPS_FULL.find(stop => stop.shortName === G_LINE_STOPS_SIMPLE[route[step]].shortName).stopId;
+    };
+
+    if (!onLine) {
+        const septa = getStopIndexFromId(vehicle.nextStopId);
+        const step = route.indexOf(septa);
+        if (step >= 0) set(step, septa, false, Math.min(lastStop, Math.max(0, septa + (west ? 0.5 : -0.5))));
+        return;
+    }
+    // Down the branch at Frankford-Delaware, south of Girard Av.
+    if (y < 39.9675 && route.includes(BRANCH_STOP)) {
+        set(route.indexOf(BRANCH_STOP), BRANCH_STOP, true, BRANCH_STOP);
+        return;
+    }
+    // The last stop it has already reached, then the one after. The branch has Frankford Av's own longitude, so it cannot be passed here.
+    let passed = -1;
+    route.forEach((stop, step) => {
+        if (stop !== BRANCH_STOP && (west ? STOP_LNG[stop] >= x : STOP_LNG[stop] <= x)) passed = step;
+    });
+    const behind = route[Math.max(0, passed)];
+    const step = Math.min(route.length - 1, passed + 1);
+    const front = route[step];
+    const gap = STOP_LNG[front] - STOP_LNG[behind];
+    const part = gap ? Math.min(1, Math.max(0, (x - STOP_LNG[behind]) / gap)) : 0;
+    const near = part < 0.5 ? behind : front;
+    const pos = behind + (front - behind) * part;
+    const at = Math.abs(x - STOP_LNG[near]) < AT_STOP_DEGREES || passed < 0 || passed === route.length - 1;
+    set(at ? route.indexOf(near) : step, near, at, at ? near : pos);
+}
 
 // G Line Transfer Points - where other metro lines intersect
 const G_TRANSFER_POINTS = {
@@ -3504,6 +3607,10 @@ async function refreshData() {
             return;
         }
 
+        // Each trip's own stops. A slow answer never holds up the page: the usual order stands in.
+        await Promise.race([loadTripRoutes(trolleys), new Promise(done => setTimeout(done, 2500))]);
+        trolleys.forEach(placeVehicle);
+
         trolleyData = trolleys;
         trainData = trains;
         cacheSave(CACHE_KEYS.trolleys, trolleyData);
@@ -3647,7 +3754,8 @@ async function fetchTrolleyData() {
                             stopsAway,
                             etaMinutes,
                             location,
-                            nextStopId: vehicle.next_stop_id,
+                            seenAt: Number(vehicle.timestamp) * 1000 || null,
+                            nextStopId: vehicle.next_stop_id, // replaced by the GPS answer in placeVehicle
                             isPCC: isPCC,  // true for PCC trolleys (23xx), false for buses
                             late: vehicle.late || 0,  // Real-time offset from schedule (negative = early)
                             tripId: vehicle.trip  // Trip ID to match with schedules
@@ -5228,6 +5336,11 @@ async function getTrolleysForPickup(pickupName, trolleys) {
     for (const trolley of trolleys) {
         console.log('Checking trolley:', trolley.vehicle, 'direction:', trolley.direction, 'nextStopId:', trolley.nextStopId, 'late:', trolley.late);
 
+        if (trolley.inYard) {
+            console.log('  Skipping - parked in the yard near 59th St');
+            continue;
+        }
+
         if (trolley.direction === 'Unknown') {
             console.log('  Skipping - unknown direction');
             continue;
@@ -5262,7 +5375,10 @@ async function getTrolleysForPickup(pickupName, trolleys) {
             if (realETA) {
                 // Halfway between its own schedule and the measured pace: closer than either alone
                 // (typical miss 1.8 min against 2.5, over 1,413 trolley records to 2026-12-22)
-                etaToPickup = Math.round((realETA.etaMinutes + minutesForStops(stopsToPickup)) / 2);
+                // A car still waiting at its first stop leaves on its schedule, never early.
+                etaToPickup = trolley.spot?.waiting
+                    ? realETA.etaMinutes - Math.min(0, realETA.lateMinutes)
+                    : Math.round((realETA.etaMinutes + minutesForStops(stopsToPickup)) / 2);
                 scheduledTime = realETA.scheduledTime;
                 isRealTime = true;
                 console.log('  ADDING with REAL ETA:', etaToPickup, 'min (scheduled:', formatTime(scheduledTime), ', late:', trolley.late, 'min)');
@@ -5456,9 +5572,10 @@ function renderTrolleyWaits(connections) {
 // 'none'  = nothing to show
 let feedState = { kind: 'loading', savedAt: null };
 
-// Stops always named on the line: both ends, the three transfers, and one in each stretch between.
-const MAIN_STOPS = ['63rd', '52nd', 'Lncstr', '34th', 'Crnthn', 'Broad', '5th', 'Front', 'Lehigh', 'Wmrlnd']
-    .map(shortName => G_LINE_STOPS_SIMPLE.findIndex(st => st.shortName === shortName));
+// Stops named on the small picture of the whole line. The full line below names every stop.
+// Listed by importance: a name that would run into an earlier one is left off.
+const LANDMARKS = [['63rd', '63rd St'], ['Wmrlnd', 'Westmoreland'], ['Broad', 'Broad St'], ['34th', 'Zoo'], ['Front', 'Front St'], ['Lncstr', 'Lancaster Av']]
+    .map(([shortName, label]) => ({ label, stop: G_LINE_STOPS_SIMPLE.findIndex(st => st.shortName === shortName) }));
 
 // The rider's own stop, if they pick one at the top of the screen. Kept on this phone only.
 const CHOSEN_STOP_KEY = 'pcc_chosen_stop';
@@ -5485,13 +5602,14 @@ const VEHICLE_ART = {
 
 // Trolleys, plus buses when the box is checked. Buses alone when no trolley is out.
 function vehiclesOnScreen() {
-    const pcc = trolleyData.filter(t => t.isPCC);
-    return pcc.length > 0 && !showBusesWithTrolleys ? pcc : trolleyData;
+    const out = trolleyData.filter(t => !t.inYard);
+    const pcc = out.filter(t => t.isPCC);
+    return pcc.length > 0 && !showBusesWithTrolleys ? pcc : out;
 }
 
 function updateTrolleyDetails() {
-    const pccCount = trolleyData.filter(t => t.isPCC).length;
-    const hasBuses = trolleyData.some(t => !t.isPCC);
+    const pccCount = trolleyData.filter(t => t.isPCC && !t.inYard).length;
+    const hasBuses = trolleyData.some(t => !t.isPCC && !t.inYard);
 
     const toggle = document.getElementById('show-buses-toggle');
     if (toggle) toggle.style.display = pccCount > 0 && hasBuses ? 'flex' : 'none';
@@ -5538,6 +5656,7 @@ function renderNowMessage(pccCount, hasBuses) {
     box.innerHTML = `${title ? `<p class="message-title">${title}</p>` : ''}<p>${text}</p>`;
 }
 
+// From the picker, or a tap on any stop on the line. A second tap on the same stop clears it.
 function setChosenStop(value) {
     chosenStop = value === '' ? -1 : Number(value);
     if (chosenStop < 0) localStorage.removeItem(CHOSEN_STOP_KEY);
@@ -5558,13 +5677,13 @@ async function nextArrivalsAlongLine(vehicles) {
     // A slow schedule never holds up the line: after 4 seconds the measured pace is used alone.
     await Promise.race([Promise.all(lookups), new Promise(done => setTimeout(done, 4000))]);
 
-    const last = G_LINE_STOPS_SIMPLE.length - 1;
     const runs = vehicles.map(v => {
-        const at = getStopIndexFromId(v.nextStopId);
-        if (at < 0 || v.direction === 'Unknown') return null;
+        if (!v.spot) return null;
+        const at = v.spot.next;
         const points = [{ stops: 0, shift: 0 }, ...known.get(v.vehicle).sort((a, b) => a.stops - b.stops)];
+        if (v.spot.waiting && points[1]) points[0].shift = points[1].shift; // the wait comes before the first stop
         const direct = [];
-        const ahead = v.direction === 'Westbound' ? at : last - at;
+        const ahead = Math.max(0, v.direction === 'Westbound' ? at - v.endsAt : v.endsAt - at);
         for (let stops = 0; stops <= ahead; stops++) {
             const after = points.findIndex(p => p.stops >= stops);
             const b = points[after < 0 ? points.length - 1 : after];
@@ -5585,108 +5704,206 @@ async function nextArrivalsAlongLine(vehicles) {
     };
 }
 
+// How many stops until this car reaches a stop: 1 is its next stop, 0 is there now.
+// Counted on the car's own trip. Nothing once it has passed, or when its trip never stops there.
+function stopsUntil(vehicle, stop) {
+    const step = vehicle.ahead.indexOf(stop);
+    return step < 0 ? null : step + (vehicle.spot.at ? 0 : 1);
+}
+
+// Where to stand for a direction. Four stops serve one direction only: the other side boards at the closest stop.
+const servesStop = (stop, direction) => stop === BRANCH_STOP || USUAL_ROUTE[direction].includes(stop);
+function boardingStop(stop, direction) {
+    if (stop < 0 || servesStop(stop, direction)) return stop;
+    return USUAL_ROUTE[direction].reduce((best, other) => Math.abs(STOP_LNG[other] - STOP_LNG[stop]) < Math.abs(STOP_LNG[best] - STOP_LNG[stop]) ? other : best);
+}
+
+// The next car to reach a stop in one direction.
+function nextCarTo(stop, direction, vehicles) {
+    return vehicles.filter(v => v.direction === direction)
+        .map(vehicle => ({ vehicle, stops: stopsUntil(vehicle, stop) }))
+        .filter(found => found.stops !== null)
+        .sort((a, b) => a.stops - b.stops)[0] || null;
+}
+
+const stopsText = (stops) => stops === 0 ? 'Here Now' : stops === 1 ? '1 Stop Away' : `${stops} Stops Away`;
+const minutesText = (minutes) => minutes <= 0 ? 'Now' : `${minutes} Min`;
+// "Near 27th St", with the time when the car has not reported for three minutes.
+function placeText({ spot, seenAt }) {
+    const old = seenAt && Date.now() - seenAt > 3 * 60000 ? `, ${formatTime(new Date(seenAt))}` : '';
+    return `${spot.waiting ? 'Waiting at' : spot.at ? 'At' : 'Near'} ${plainStopName(spot.near)}${old}`;
+}
+const carName = (vehicle) => `${vehicle.isPCC ? '' : 'Bus '}#${vehicle.vehicle}`;
+const noWrap = (text) => text.replace(/([^,]) /g, '$1&nbsp;'); // may still break after a comma
+
 let lineRun = 0;
+let lastMinutes = null; // the newest minutes, kept on screen while the next ones load
 async function renderLineMap() {
     const map = document.getElementById('trolley-list');
-    const card = document.getElementById('trolley-details');
     const select = document.getElementById('chosen-stop');
-    const stopCard = document.getElementById('stop-card');
-    if (!map || !card) return;
-    if (select && !select.options.length) {
+    const cards = ['stop-card', 'where-card', 'trolley-details'].map(id => document.getElementById(id));
+    if (!map || !select) return;
+    if (!select.options.length) {
         select.innerHTML = '<option value="">Choose a Stop</option>' + G_LINE_STOPS_SIMPLE
             .map((_, i) => `<option value="${i}">${plainStopName(i)}</option>`).join('');
     }
-    if (select) select.value = chosenStop < 0 ? '' : String(chosenStop);
+    select.value = chosenStop < 0 ? '' : String(chosenStop);
 
     const run = ++lineRun;
     const vehicles = feedState.kind === 'none' ? [] : vehiclesOnScreen();
-    const wasEmpty = card.hidden || !map.children.length;
-    card.hidden = vehicles.length === 0;
-    if (stopCard) stopCard.hidden = card.hidden;
-    if (vehicles.length === 0) return;
+    for (const card of cards) card.hidden = vehicles.length === 0;
+    if (vehicles.length === 0) { lastMinutes = null; return; }
 
-    // Minutes only from live positions: a saved copy is already out of date.
-    if (feedState.kind !== 'live') {
-        drawLine(map, vehicles, null, 'No Live Times');
-        drawChosenStop(null);
-        return;
-    }
-    // Minutes are always for trolleys, even with buses on the line. Buses only when no trolley is out.
-    const trolleys = vehicles.filter(v => v.isPCC);
-    const kind = trolleys.length ? 'Trolley' : 'Bus';
-    const label = `Minutes to the Next ${kind}`;
-    if (wasEmpty) drawLine(map, vehicles, null, label);
-    const arrivals = await nextArrivalsAlongLine(trolleys.length ? trolleys : vehicles);
+    // Stops and minutes are always for trolleys, even with buses on the line. Buses only when no trolley is out.
+    const placed = vehicles.filter(v => v.spot);
+    const trolleys = placed.filter(v => v.isPCC);
+    const kind = vehicles.some(v => v.isPCC) ? 'Trolley' : 'Bus';
+    const counted = kind === 'Trolley' ? trolleys : placed;
+    // Counts only from live positions: a saved copy is already out of date.
+    const live = feedState.kind === 'live';
+    if (!live) lastMinutes = null;
+
+    drawWholeLine(placed, kind, live);
+    drawEveryStop(map, placed, live ? counted : [], live ? `Stops Until the Next ${kind}` : `Where They Were at ${formatSavedAt(feedState.savedAt)}`);
+    drawChosenStop(live ? counted : null, kind);
+    const others = document.getElementById('map-others');
+    const parked = trolleyData.filter(v => v.isPCC && v.inYard).map(v => `${carName(v)}: In the Yard Near 59th St`);
+    others.textContent = [...vehicles.filter(v => !v.spot).map(v => `${carName(v)}: ${v.location || 'Location Unknown'}`), ...parked].join(', ');
+    others.hidden = !others.textContent;
+    if (!live) return;
+
+    const minutes = await nextArrivalsAlongLine(counted);
     if (run !== lineRun) return;
-    drawLine(map, vehicles, arrivals, label);
-    drawChosenStop(arrivals, kind);
+    lastMinutes = minutes;
+    drawChosenStop(counted, kind);
 }
 
-const minutesText = (minutes) => minutes <= 0 ? 'Now' : `${minutes} Min`;
-
-// The next one each way at the rider's own stop, right under the picker.
-function drawChosenStop(arrivals, kind) {
+// The answer for the rider's own stop: how many stops away, which car, where it is, where it is going.
+function drawChosenStop(vehicles, kind) {
     const box = document.getElementById('stop-result');
-    if (!box) return;
-    box.hidden = chosenStop < 0 || !arrivals;
+    const heads = document.getElementById('map-heads');
+    const ways = [['Westbound', 'west', '&#9650;', '63rd St'], ['Eastbound', 'east', '&#9660;', 'Westmoreland']]
+        .map(([direction, side, arrow, end]) => {
+            const stop = boardingStop(chosenStop, direction);
+            return { direction, side, arrow, end, stop, name: stop < 0 ? '' : plainStopName(stop), found: vehicles && stop >= 0 ? nextCarTo(stop, direction, vehicles) : null };
+        });
+
+    heads.innerHTML = ways.map(({ direction, side, arrow, end, name, found }) => `
+        <p class="way ${side}"><b>${arrow} ${direction}</b><span>${found ? `${stopsText(found.stops).replace(' Away', '')}${found.stops ? ` to ${name}` : ` at ${name}`}` : `To ${end}`}</span></p>`).join('');
+
+    box.hidden = chosenStop < 0 || !vehicles;
     if (box.hidden) return;
-    const way = (direction, side, arrow) => {
-        const found = arrivals(chosenStop, direction);
-        return `<p class="way ${side}"><b>${arrow} ${direction}</b><span class="way-min${found == null ? ' none' : ''}">${found == null ? `No ${kind} Coming` : minutesText(found)}</span></p>`;
-    };
-    box.innerHTML = way('Westbound', 'west', '&#9650;') + way('Eastbound', 'east', '&#9660;');
+    box.innerHTML = ways.map(({ direction, side, arrow, stop, name, found }) => {
+        const board = stop === chosenStop ? '' : `<span class="way-board">Board at ${noWrap(name)}</span>`;
+        if (!found) return `<div class="way ${side}"><b>${arrow} ${direction}</b>${board}<span class="way-none">No ${kind} Coming</span></div>`;
+        const minutes = lastMinutes ? lastMinutes(stop, direction) : null;
+        return `<div class="way ${side}">
+            <b>${arrow} ${direction}</b>${board}
+            <span class="way-stops">${found.stops ? `<strong>${found.stops}</strong> ${found.stops === 1 ? 'Stop' : 'Stops'} Away` : '<strong>Here Now</strong>'}</span>
+            <span>${noWrap(carName(found.vehicle))} ${noWrap(placeText(found.vehicle))}</span>
+            <span>${noWrap(`To ${plainStopName(found.vehicle.endsAt)}`)}</span>
+            <span>${minutes == null ? '&nbsp;' : minutes <= 0 ? 'Any Minute' : `About ${minutesText(minutes)}`}</span>
+        </div>`;
+    }).join('');
 }
 
-// The line from 63rd St down to Westmoreland: main stops in order, and each vehicle between the
-// stops it is between. Westbound runs up the gold side, eastbound runs down the green side.
-function drawLine(map, vehicles, arrivals, label) {
-    const stops = [...new Set([...MAIN_STOPS, ...(chosenStop < 0 ? [] : [chosenStop])])].sort((a, b) => a - b);
-    const placed = [];
-    const unplaced = [];
-    for (const vehicle of vehicles) {
-        const next = getStopIndexFromId(vehicle.nextStopId);
-        if (next < 0 || vehicle.direction === 'Unknown') { unplaced.push(vehicle); continue; }
-        const side = vehicle.direction === 'Westbound' ? 'west' : 'east';
-        // Half a stop back from the next stop, kept on the line.
-        const at = Math.min(G_LINE_STOPS_SIMPLE.length - 1.5, Math.max(0.5, next + (side === 'west' ? 0.5 : -0.5)));
-        placed.push({ vehicle, next, side, at });
-    }
-    placed.sort((a, b) => a.at - b.at);
-
-    const minutes = (stop, direction) => {
-        const found = arrivals && arrivals(stop, direction);
-        return `<span class="line-min">${found == null ? '' : minutesText(found)}</span>`;
+// The whole line in one look, west on the left as on a map: every stop is a tick, every car is where it is now.
+function drawWholeLine(vehicles, kind, live) {
+    const box = document.getElementById('whole-line');
+    document.getElementById('where-title').textContent = live
+        ? `Where the ${kind === 'Trolley' ? 'Trolleys' : 'Buses'} Are Now`
+        : `Where They Were at ${formatSavedAt(feedState.savedAt)}`;
+    const width = box.clientWidth || 330;
+    const last = G_LINE_STOPS_SIMPLE.length - 1;
+    const x = (pos) => pos / last * width;
+    const chipWidth = 60;
+    const lane = (direction, side) => {
+        const rowEnds = [];
+        const cars = vehicles.filter(v => v.direction === direction).sort((a, b) => a.spot.pos - b.spot.pos).map(vehicle => {
+            const at = x(vehicle.spot.pos);
+            const left = Math.min(width - chipWidth + 14, Math.max(-14, at - chipWidth / 2));
+            let row = rowEnds.findIndex(end => left >= end + 4);
+            if (row < 0) row = rowEnds.length;
+            rowEnds[row] = left + chipWidth;
+            return { vehicle, at, left, row };
+        });
+        const chips = cars.map(({ vehicle, at, left, row }) => `
+            <i class="where-stem" style="left:${at.toFixed(1)}px;height:${row * 30 + 8}px"></i>
+            <button type="button" class="where-car${vehicle.isPCC ? '' : ' bus'}" style="left:${left.toFixed(1)}px;--row:${row}" onclick="goToCar('${vehicle.vehicle}')"
+                aria-label="${carName(vehicle)}, ${direction}, ${placeText(vehicle)}">${side === 'west' ? '&#9664; ' : ''}${vehicle.vehicle}${side === 'east' ? ' &#9654;' : ''}</button>`).join('');
+        const ticks = G_LINE_STOPS_SIMPLE.map((_, i) => `<i style="left:${x(i).toFixed(1)}px"></i>`).join('');
+        const dots = cars.map(({ at }) => `<b style="left:${at.toFixed(1)}px"></b>`).join('');
+        return {
+            chips: `<div class="where-cars ${side}" style="height:${Math.max(1, rowEnds.length) * 30 + 6}px">${chips || `<span>No ${kind === 'Trolley' ? 'Trolleys' : 'Buses'} ${direction}</span>`}</div>`,
+            track: `<div class="where-track ${side}">${ticks}${dots}</div>`
+        };
     };
+    const west = lane('Westbound', 'west');
+    const east = lane('Eastbound', 'east');
+    // Names never overlap. The rider's own stop always shows.
+    const half = (label) => label.length * 3.6 + 6;
+    const mine = chosenStop < 0 ? null : { stop: chosenStop, label: plainStopName(chosenStop), mine: true };
+    const place = ({ stop, label }) => Math.min(width + 12 - half(label), Math.max(half(label) - 12, x(stop)));
+    const names = mine ? [mine] : [];
+    for (const mark of LANDMARKS) {
+        if (names.every(other => Math.abs(place(mark) - place(other)) > half(mark.label) + half(other.label))) names.push(mark);
+    }
+    box.innerHTML = `${west.chips}${west.track}
+        <div class="where-names">${names.map(mark => `<span class="${mark.mine ? 'mine' : ''}" style="left:${place(mark).toFixed(1)}px">${mark.label}</span>`).join('')}</div>
+        ${east.track}${east.chips}${mine ? `<i class="where-mine" style="left:${x(mine.stop).toFixed(1)}px;top:${west.chips.match(/height:(\d+)px">/)[1] - 4}px"></i>` : ''}`;
+}
+
+function goToCar(number) {
+    document.getElementById(`car-${number}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+// Every stop from 63rd St down to Westmoreland, with each car between the stops it is between.
+// Westbound runs up the gold side, eastbound runs down the green side.
+function drawEveryStop(map, vehicles, counted, label) {
     const lanes = '<i class="lane west"></i><i class="lane east"></i>';
-    const car = (found) => {
-        if (!found) return '<span></span>';
-        const { vehicle, side, next } = found;
+    const car = (vehicle) => {
+        if (!vehicle) return '<span></span>';
+        const west = vehicle.direction === 'Westbound';
         return `
-        <div class="map-car ${side}">
+        <div class="map-car ${west ? 'west' : 'east'}" id="car-${vehicle.vehicle}">
             <img src="${VEHICLE_ART[vehicle.isPCC ? 'pcc' : 'bus'].tile}" alt="${vehicle.isPCC ? 'PCC Trolley' : 'Bus'}, ${vehicle.direction}">
-            <p><b>${side === 'west' ? '&#9650;' : '&#9660;'} ${vehicle.isPCC ? '' : 'Bus '}#${vehicle.vehicle}</b><span>Next: ${plainStopName(next).replace(/ /g, '&nbsp;')}</span></p>
+            <p><b>${west ? '&#9650;' : '&#9660;'} ${carName(vehicle)}</b><span>${noWrap(placeText(vehicle))}</span><span>${noWrap(`To ${plainStopName(vehicle.endsAt)}`)}</span></p>
         </div>`;
     };
-
-    map.innerHTML = `<div class="label-row">${lanes}<p id="line-label">${label}</p></div>` + stops.map((stop, i) => {
-        const transfer = G_LINE_STOPS_SIMPLE[stop].transferLines?.[0][0];
-        const between = placed.filter(c => c.at > stop && c.at < (stops[i + 1] ?? Infinity));
-        const west = between.filter(c => c.side === 'west');
-        const east = between.filter(c => c.side === 'east');
-        const cars = Array.from({ length: Math.max(west.length, east.length) }, (_, k) => `
-            <div class="car-row">${lanes}${car(west[k])}${car(east[k])}</div>`);
+    // The gap a car sits in: the row number of the stop above it. A car at a stop sits right behind that stop.
+    const gapOf = ({ spot, direction }) => spot.at ? spot.near - (direction === 'Westbound' ? 0 : 1) : Math.floor(spot.pos);
+    const carsAfter = (stop) => {
+        const here = vehicles.filter(v => gapOf(v) === stop).sort((a, b) => a.spot.pos - b.spot.pos);
+        const west = here.filter(v => v.direction === 'Westbound');
+        const east = here.filter(v => v.direction === 'Eastbound');
+        return Array.from({ length: Math.max(west.length, east.length) }, (_, k) => `
+            <div class="car-row">${lanes}${car(west[k])}${car(east[k])}</div>`).join('');
+    };
+    const count = (stop, direction) => {
+        const found = nextCarTo(stop, direction, counted);
+        return `<span class="line-count ${direction === 'Westbound' ? 'west' : 'east'}">${!found ? '' : found.stops === 0 ? 'Here' : found.stops}</span>`;
+    };
+    const focused = document.activeElement?.closest?.('.stop-row')?.dataset.stop;
+    map.innerHTML = `<div class="label-row">${lanes}<p id="line-label">${label}</p></div>${carsAfter(-1)}` + G_LINE_STOPS_SIMPLE.map((info, stop) => {
+        const transfer = info.transferLines?.[0][0];
+        const big = transfer || info.isTerminal;
+        const none = (direction) => servesStop(stop, direction) ? '' : ' none';
         return `
-            <div class="stop-row${stop === chosenStop ? ' mine' : ''}">${lanes}
-                ${minutes(stop, 'Westbound')}
-                <span class="map-plate">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</span>
-                ${minutes(stop, 'Eastbound')}
-            </div>${cars.join('')}`;
+            <div class="stop-row${big ? ' big' : ''}${stop === chosenStop ? ' mine' : ''}" data-stop="${stop}"><i class="lane west${none('Westbound')}"></i><i class="lane east${none('Eastbound')}"></i>
+                ${count(stop, 'Westbound')}
+                <button type="button" class="stop-name" aria-pressed="${stop === chosenStop}" onclick="setChosenStop(${stop === chosenStop ? "''" : stop})">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</button>
+                ${count(stop, 'Eastbound')}
+            </div>${carsAfter(stop)}`;
     }).join('');
-
-    const others = document.getElementById('map-others');
-    others.textContent = unplaced.map(v => `${v.isPCC ? '' : 'Bus '}#${v.vehicle}: ${v.location || 'location unknown'}`).join(', ');
-    others.hidden = unplaced.length === 0;
+    if (focused !== undefined) map.querySelector(`.stop-row[data-stop="${focused}"] .stop-name`)?.focus({ preventScroll: true });
 }
+
+let lineWidth = window.innerWidth;
+window.addEventListener('resize', () => {
+    if (window.innerWidth === lineWidth) return;
+    lineWidth = window.innerWidth;
+    if (feedState.kind !== 'loading') renderLineMap();
+});
 
 function updateLastRefresh(state = {}) {
     const element = document.getElementById('last-update');

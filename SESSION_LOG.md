@@ -2,6 +2,40 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 4, position first (branch `new-first-screen`, not live, not on main)
+
+Cris on version 3: "this is a much better design. i like this a lot more. it is still not the finished article though... the actual stops are not there.... like this tells you time, but trolleys are delayed by stuff all the time... and it is not easy to tell from this visualization the literal most key piece of info: where the trolley actually is now, where it's going, and how many stops until wherever you want to know". Waiting on his reaction to version 4.
+
+### What changed on the screen
+
+- Your Stop answers with stops away first, then which car, where it is, where it is going, and minutes last.
+- "Where the Trolleys Are Now": the whole line in one look, west on the left, each car at its real spot, the rider's stop in red. Tap a car to jump to it below.
+- The line below names all 58 stops, with the stops until the next trolley beside each one, each way. Tap any stop to choose it.
+- Picture: `docs/new-look-draft/first-screen-draft-4.png`.
+
+### What changed underneath (`placeVehicle`, `routeOf`, `stopsUntil` in `app.js`)
+
+- Position comes from the car's GPS, not SEPTA's "next stop". The Mac mini session measured it over 10,864 trolley readings in 60 days: next stop is 2 or more stops behind GPS in 8 to 10% of readings, almost only when the car runs 2+ minutes early (59% at 2 early, 99% at 5 early). GPS is right by the car's movement; there is no outside check.
+- Directions uses the same position, since `nextStopId` is replaced at the source.
+- Stops are counted on the car's own trip: `septa-proxy?type=trips&ids=...` reads SEPTA's `api/v2/trip-update`. The two directions do not make the same stops (49th, 33rd and 4th are westbound only, Lancaster is eastbound only) and some trips go down to Frankford-Delaware and back. A stop with no service one way says "Board at ..." the closest one.
+- Without the trip list the usual order stands in. That includes the iPhone app until the website is published, because the app calls the live relay.
+- Cars parked at the yard near 59th St (3% of all readings) are left off the line, the count and Directions, and named under the line.
+- A car at the first stop of its trip reads "Waiting at", and its minutes follow the schedule, never early. A position older than three minutes shows its time.
+- Stop 20991 (Girard and Frankford) was missing from the stop list. Added to `app.js` and `netlify/lib/g-stops.js`.
+
+### Checked on version 4
+
+- Live buses, all 58 stops both ways, against a separate count from SEPTA's raw trips and GPS: 116 of 116 the same at 6:01 PM. At 6:07 PM: 99 the same, 16 one stop apart (one bus at the edge of a stop), 1 two apart (Frankford Av itself, for a bus that may or may not have done the branch).
+- Directions: 112 stations, 969 options, no missing route, the same four known false alarms.
+- 320, 360, 402 and 1200 px, trolleys, buses only (live), feed down with and without saved positions, tap to choose, refresh.
+- Not checked: live trolleys (none were out), iPhone simulator, arrival accuracy re-scored on GPS.
+
+### Known, for later
+
+- The live website and iPhone app still count from SEPTA's next stop, so their times for early trolleys read too late. Publishing this branch fixes the website. Cris decides if that fix goes live ahead of the new look.
+- `push-stop-alert.js` and `pcc-tracker.js` still use SEPTA's next stop and count shared stops. Fix with the Alerts screen.
+- The widget and Analytics count yard cars as out.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 3 of the first screen (branch `new-first-screen`, not live, not on main)
 
 Cris on version 2: "I like the better visualization of all of the vehicles on the line, but... utility > style, and looking at this, I don't think WB vs. EB is clear enough at a glance", "choose a stop should be at the top for the iphone app", and "with njrides, we changed the web app first, and then we did the iphone app... i think that process makes way more sense". Waiting on his reaction to version 3.

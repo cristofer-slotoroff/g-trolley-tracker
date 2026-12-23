@@ -87,6 +87,7 @@ export const G_LINE_STOPS_FULL = [
     { stopId: '20978', name: 'Front-Girard', shortName: 'Front', lng: -75.136358, isTransfer: true, transferLines: ['L'] },
     { stopId: '342', name: 'Front-Girard', shortName: 'Front', lng: -75.136075, isTransfer: true, transferLines: ['L'] },
     { stopId: '21098', name: 'Girard Av & Frankford Av', shortName: 'Frnk Av', lng: -75.134244 },
+    { stopId: '20991', name: 'Girard Av & Frankford Av', shortName: 'Frnk Av', lng: -75.134397 },
     { stopId: '31540', name: 'Frankford Av & Girard Av', shortName: 'Frnk Av', lng: -75.134493 },
     { stopId: '481', name: 'Frankford Av & Girard Av', shortName: 'Frnk Av', lng: -75.134351 },
     { stopId: '31347', name: 'Frankford-Delaware', shortName: 'Frnkfd', lng: -75.134154 },

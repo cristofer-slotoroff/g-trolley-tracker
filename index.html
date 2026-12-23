@@ -68,6 +68,12 @@
 
         <section class="now-card message-card" id="now-message" data-tab="now" hidden></section>
 
+        <!-- The whole line in one look: every car where it is now, west on the left. -->
+        <section class="now-card where-card" id="where-card" data-tab="now" hidden>
+            <h2 class="where-title" id="where-title">Where the Trolleys Are Now</h2>
+            <div class="whole-line" id="whole-line"></div>
+        </section>
+
         <!-- Website only: appears by itself once the iPhone app is live on the App Store (checked in app.js). -->
         <a class="app-promo web-only" id="app-promo" href="https://apps.apple.com/app/id6802036569" target="_blank" rel="noopener" hidden>
             <img src="Graphics/philly-trolleys-logo.png" alt="" class="app-promo-icon">
@@ -81,10 +87,7 @@
         <!-- The whole G Line, 63rd St at the top. Westbound runs up the gold side, eastbound runs down the green side. -->
         <section class="now-card map-card" id="trolley-details" data-tab="now">
             <h2 class="visually-hidden" id="trolley-section-title">PCC Trolleys Running Now</h2>
-            <div class="ways map-heads">
-                <p class="way west"><b>&#9650; Westbound</b><span>To 63rd St</span></p>
-                <p class="way east"><b>&#9660; Eastbound</b><span>To Westmoreland</span></p>
-            </div>
+            <div class="ways map-heads" id="map-heads"></div>
             <div id="trolley-list" class="line-map"></div>
             <p id="map-others" class="map-others" hidden></p>
             <label id="show-buses-toggle" class="show-buses-label" style="display: none;">

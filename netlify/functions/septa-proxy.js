@@ -5,6 +5,34 @@ exports.handler = async (event) => {
     const params = event.queryStringParameters || {};
     const type = params.type || 'trolleys';
 
+    // The stops each trip still makes, in order: ?type=trips&ids=967127,967128 (2026-12-23).
+    // Trips on one line differ: some swing down to Frankford-Delaware and back, and SEPTA marks skipped stops.
+    if (type === 'trips') {
+        const ids = [...new Set(String(params.ids || '').split(',').filter(id => /^\d{1,12}$/.test(id)))].slice(0, 24);
+        const trips = {};
+        await Promise.all(ids.map(async (id) => {
+            try {
+                const response = await fetch(`https://www3.septa.org/api/v2/trip-update/?trip_id=${id}`, {
+                    headers: { 'Accept': 'application/json', 'User-Agent': 'PCC-Trolley-Tracker/1.0' }
+                });
+                const data = response.ok ? await response.json() : null;
+                const stops = (data?.stop_times || []).filter(stop => !stop.is_skipped).map(stop => String(stop.stop_id));
+                if (stops.length) trips[id] = stops;
+            } catch (error) {
+                console.error('Trip', id, error.message); // the page falls back to the usual stop order
+            }
+        }));
+        return {
+            statusCode: 200,
+            headers: {
+                'Content-Type': 'application/json',
+                'Access-Control-Allow-Origin': '*',
+                'Cache-Control': 'public, max-age=300'
+            },
+            body: JSON.stringify({ trips })
+        };
+    }
+
     let url;
 
     if (type === 'trolleys') {

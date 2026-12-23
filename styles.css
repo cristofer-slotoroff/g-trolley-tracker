@@ -2867,14 +2867,17 @@ body[data-screen="now"] .container { padding: 12px; }
 .message-title { font-weight: 800; margin-bottom: 4px; }
 
 /* Two halves, one for each way. The heads stay in view while the line scrolls. */
-.ways { display: grid; grid-template-columns: 1fr 1fr; }
+.ways { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .way { display: flex; flex-direction: column; gap: 1px; padding: 9px 14px; line-height: 1.2; white-space: nowrap; }
 .way.west { background: var(--west); color: var(--ink); }
 .way.east { background: var(--east); color: #fff; text-align: right; }
 .way b { font-size: 1.05rem; font-weight: 800; }
 .way span { font-size: 0.85rem; font-weight: 600; }
-.way .way-min { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.way .way-min.none { font-size: 1rem; line-height: 2.04rem; }
+.stop-result .way { padding: 10px 12px 11px; gap: 2px; white-space: normal; text-wrap: balance; }
+.stop-result b { white-space: nowrap; }
+.stop-result .way-stops { font-size: 1rem; font-weight: 800; white-space: nowrap; }
+.stop-result strong { font-size: 2.1rem; font-weight: 800; line-height: 1.05; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.stop-result .way-none { font-size: 1rem; font-weight: 800; margin-top: 8px; }
 .map-heads { position: sticky; top: env(safe-area-inset-top); z-index: 5; padding: 9px 9px 0; background: var(--paper); }
 .map-heads .west { border-radius: 10px 0 0 0; }
 .map-heads .east { border-radius: 0 10px 0 0; }
@@ -2883,35 +2886,70 @@ body[data-screen="now"] .container { padding: 12px; }
 /* A lane down each edge: gold runs up, green runs down. A white dot is a stop. */
 .line-map { --lane: 30px; --mid: 136px; padding: 0 9px 12px; }
 .label-row, .stop-row, .car-row { position: relative; display: grid; align-items: center; }
-.stop-row { grid-template-columns: minmax(0, 1fr) var(--mid) minmax(0, 1fr); min-height: 44px; padding: 0 var(--lane); justify-items: center; }
+.stop-row { grid-template-columns: minmax(0, 1fr) var(--mid) minmax(0, 1fr); min-height: 31px; padding: 0 var(--lane); justify-items: center; }
+.stop-row.big { min-height: 42px; }
 .car-row { grid-template-columns: 1fr 1fr; gap: 8px; }
 .label-row { padding: 10px var(--lane) 4px; font-size: 0.85rem; font-weight: 700; text-align: center; }
 .lane { position: absolute; top: 0; bottom: 0; width: var(--lane); }
 .lane.west { left: 0; background: var(--west); }
 .lane.east { right: 0; background: var(--east); }
 .stop-row:last-child .lane { border-radius: 0 0 10px 10px; }
-.stop-row .lane::after { content: ""; position: absolute; top: calc(50% - 7px); left: calc(50% - 7px); width: 14px; height: 14px; box-sizing: border-box; border: 2.5px solid var(--ink); border-radius: 50%; background: #fff; }
-.stop-row + .stop-row .lane::before, .car-row .lane::before { content: ""; position: absolute; top: -5px; left: calc(50% - 7px); width: 14px; height: 9px; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.stop-row .lane::after { content: ""; position: absolute; top: calc(50% - 5px); left: calc(50% - 5px); width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.stop-row .lane.none::after { display: none; }
+.stop-row.big .lane::after { top: calc(50% - 8px); left: calc(50% - 8px); width: 16px; height: 16px; border-width: 3px; }
+.stop-row:nth-child(3n) .lane::before, .car-row .lane::before { content: ""; position: absolute; top: -5px; left: calc(50% - 7px); width: 14px; height: 9px; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .car-row .lane::before { top: calc(50% - 5px); }
-.stop-row + .stop-row .lane.east::before, .car-row .lane.east::before { background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.line-min { font-size: 1.15rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stop-row:nth-child(3n) .lane.east::before, .car-row .lane.east::before { background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.line-count.west { justify-self: end; padding-right: 12px; }
+.line-count.east { justify-self: start; padding-left: 12px; }
+.line-count { font-size: 1.1rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.map-plate {
-    white-space: nowrap; background: #fff; color: var(--ink); border: 1.5px solid var(--ink); border-radius: 7px; padding: 4px 9px; font-size: 0.85rem; font-weight: 700;
-}
-.map-plate b { margin-left: 6px; padding: 0 5px; border-radius: 4px; color: #fff; font-size: 0.72rem; }
-.map-plate .line-B { background: #b9460f; }
-.map-plate .line-L { background: #0b5ca8; }
-.map-plate .line-T { background: #0a7a3c; }
-.stop-row.mine .map-plate { background: var(--plate-red); border-color: var(--plate-red); color: #fff; }
+/* The name is the button, and the whole row takes the tap. */
+.stop-name { font: inherit; font-size: 0.92rem; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0 9px; line-height: 27px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
+.stop-name::after { content: ""; position: absolute; inset: 0; }
+.stop-row.big .stop-name { font-size: 1rem; font-weight: 800; background: #fff; border: 1.5px solid var(--ink); }
+.stop-name b { margin-left: 6px; padding: 1px 6px; border-radius: 4px; color: #fff; font-size: 0.75rem; }
+.stop-name .line-B { background: #b9460f; }
+.stop-name .line-L { background: #0b5ca8; }
+.stop-name .line-T { background: #0a7a3c; }
+.stop-row.mine .stop-name { font-weight: 800; background: var(--plate-red); border-color: var(--plate-red); color: #fff; }
+.stop-row.mine .line-count { font-size: 1.4rem; color: var(--plate-red); }
+
+/* The whole line in one look. West is left. */
+.where-card { padding: 12px 24px 12px; }
+.where-title { margin: 0 -10px 4px; font-size: 1rem; font-weight: 800; }
+.whole-line { position: relative; }
+.where-cars { position: relative; }
+.where-cars > span { position: absolute; left: -10px; font-size: 0.82rem; font-weight: 700; }
+.where-cars.west > span { bottom: 10px; }
+.where-cars.east > span { top: 10px; }
+.where-car { position: absolute; z-index: 1; width: 60px; height: 26px; padding: 0; border: 1.5px solid var(--ink); border-radius: 7px; font: inherit; font-size: 0.8rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
+.where-cars.west .where-car { bottom: calc(8px + var(--row) * 30px); background: var(--west); color: var(--ink); }
+.where-cars.east .where-car { top: calc(8px + var(--row) * 30px); background: var(--east); color: #fff; }
+.where-cars .where-car.bus { background: #fff; color: var(--ink); }
+.where-stem { position: absolute; width: 2px; margin-left: -1px; background: var(--ink); }
+.where-cars.west .where-stem { bottom: 0; }
+.where-cars.east .where-stem { top: 0; }
+.where-track { position: relative; height: 12px; }
+.where-track::before { content: ""; position: absolute; inset: 0 -14px; }
+.where-track.west::before { background: var(--west); clip-path: polygon(0 50%, 11px 0, 100% 0, 100% 100%, 11px 100%); }
+.where-track.east::before { background: var(--east); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%); }
+.where-track i { position: absolute; top: 4px; width: 2px; height: 4px; margin-left: -1px; background: var(--ink); }
+.where-track.east i { background: #fff; }
+.where-track b { position: absolute; z-index: 2; top: -2px; width: 16px; height: 16px; margin-left: -8px; box-sizing: border-box; border: 3.5px solid var(--ink); border-radius: 50%; background: #fff; }
+.where-names { position: relative; height: 26px; }
+.where-names span { position: absolute; z-index: 1; top: 3px; transform: translateX(-50%); padding: 0 5px; line-height: 20px; border-radius: 5px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.where-names .mine { background: var(--plate-red); color: #fff; font-weight: 800; }
+.where-mine { position: absolute; width: 4px; height: 58px; margin-left: -2px; border-radius: 2px; background: var(--plate-red); }
+
 .map-car { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 3px 0; padding: 4px; border-radius: 12px; }
 .map-car.west { background: var(--west); color: var(--ink); }
 .map-car.east { background: var(--east); color: #fff; flex-direction: row-reverse; text-align: right; grid-column: 2; }
 .map-car img { width: 42px; height: 42px; flex-shrink: 0; border-radius: 9px; border: 1.5px solid #fff; }
 .map-car p { min-width: 0; line-height: 1.2; }
 .map-car b { display: block; font-size: 1rem; font-weight: 800; white-space: nowrap; }
-.map-car span { display: block; font-size: 0.8rem; font-weight: 600; }
-@media (max-width: 359px) { .line-map { --lane: 22px; --mid: 116px; } .line-min { font-size: 1rem; } .map-plate { padding: 4px 6px; } .map-car img { width: 34px; height: 34px; } .map-car b { font-size: 0.9rem; } .way { padding: 8px 9px; } .way b { font-size: 0.95rem; } }
+.map-car span { display: block; font-size: 0.82rem; font-weight: 600; }
+@media (max-width: 359px) { .line-map { --lane: 22px; --mid: 116px; } .line-count { font-size: 1rem; } .map-car img { width: 34px; height: 34px; } .map-car b { font-size: 0.9rem; } .way { padding: 8px 9px; } .way b { font-size: 0.95rem; } .way span { font-size: 0.78rem; } .stop-result .way { padding: 9px; } .stop-result .way-stops { font-size: 0.85rem; } .stop-result strong { font-size: 1.7rem; } }
 .map-others { padding: 8px 16px; font-size: 0.85rem; font-weight: 600; text-align: center; }
 .map-card .show-buses-label { margin: 0; padding: 12px 16px; border-top: 1px solid var(--paper-line); color: var(--ink); font-size: 0.95rem; font-weight: 600; }
 .map-card .show-buses-label span { opacity: 1; }
