@@ -2824,6 +2824,7 @@ body.native img {
     --plate-red: #8a1f2b;
 }
 
+html { overflow-anchor: none; } /* app.js keeps a tapped stop in place itself */
 body.tabbed { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 body.tabbed [data-tab]:not(.tab-visible):not(.site-tab) { display: none !important; }
 body.tabbed .stats-toggle { display: none; }          /* the tab is the toggle */
@@ -2911,7 +2912,6 @@ body[data-screen="now"] .container { padding: 12px; }
 .stop-row.mine { padding: 4px calc(var(--lane) + 6px); }
 .stop-row.mine .stop-name { width: 100%; padding: 8px 10px 34px; font-size: 1.1rem; font-weight: 800; background: var(--plate-red); border: 0; border-radius: 10px; color: #fff; }
 .stop-answer { position: absolute; left: calc(var(--lane) + 14px); right: calc(var(--lane) + 14px); bottom: 14px; display: flex; justify-content: space-between; gap: 8px; color: #fff; font-size: 0.9rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
-.stop-row.mine 
 /* The whole line in one look. West is left. */
 .where-card { padding: 12px 24px 12px; }
 .where-title { margin: 0 -10px 4px; font-size: 1rem; font-weight: 800; }

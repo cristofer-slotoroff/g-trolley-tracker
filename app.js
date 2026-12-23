@@ -5657,11 +5657,15 @@ function renderNowMessage(pccCount, hasBuses) {
 }
 
 // From the picker, or a tap on any stop on the line. A second tap on the same stop clears it.
-function setChosenStop(value) {
+function setChosenStop(value, tapped = null) {
     chosenStop = value === '' ? -1 : Number(value);
     if (chosenStop < 0) localStorage.removeItem(CHOSEN_STOP_KEY);
     else localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
+    // The answer above the list grows and shrinks. A tapped stop stays under the finger.
+    const rowTop = () => tapped?.isConnected ? tapped.getBoundingClientRect().top : document.querySelector(`.stop-row[data-stop="${tapped?.dataset.stop}"]`)?.getBoundingClientRect().top;
+    const before = rowTop();
     renderLineMap();
+    if (tapped) window.scrollBy(0, rowTop() - before);
 }
 
 // Minutes until the next vehicle at any stop on the line, in each direction.
@@ -5892,7 +5896,7 @@ function drawEveryStop(map, vehicles, counted, label) {
         const none = (direction) => servesStop(stop, direction) ? '' : ' none';
         return `
             <div class="stop-row${big ? ' big' : ''}${stop === chosenStop ? ' mine' : ''}" data-stop="${stop}"><i class="lane west${none('Westbound')}"></i><i class="lane east${none('Eastbound')}"></i>
-                <button type="button" class="stop-name" aria-pressed="${stop === chosenStop}" onclick="setChosenStop(${stop === chosenStop ? "''" : stop})">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</button>
+                <button type="button" class="stop-name" aria-pressed="${stop === chosenStop}" onclick="setChosenStop(${stop === chosenStop ? "''" : stop}, this.closest('.stop-row'))">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</button>
                 ${stop === chosenStop && counted.length ? `<p class="stop-answer">${answer('Westbound', '&#9650;')}${answer('Eastbound', '&#9660;')}</p>` : ''}
             </div>${carsAfter(stop)}`;
     }).join('');

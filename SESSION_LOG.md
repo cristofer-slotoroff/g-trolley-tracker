@@ -10,7 +10,10 @@ Cris on version 4: "the screen at left makes sense. holy hell the one on the rig
 - Only the rider's own stop says how far away the next trolley is, in words, on its red card ("3 Stops Away", "None Coming").
 - The heads over the list always read "To 63rd St" and "To Westmoreland".
 - Picture: `docs/new-look-draft/first-screen-draft-5.png`. Checked at 320, 375, 402 and 1200 px, live buses, feed down, tap to choose, Directions check unchanged. Not checked: live trolleys, iPhone simulator.
-- Waiting on his reaction. Next: Directions.
+- Cris: "this looks great. now, can you put it on a phone simulator so i can see how itll look and feel and leave feedback? stop trying to jump right to directions". Stay on this screen until he says to move on. Do not ask about Directions.
+- On the iPhone 17 Pro simulator (iOS 26.5) with the 9:00 AM trolleys of 2026-12-22 replayed: tapping a trolley, tapping a stop, the picker, scrolling and a restart all work.
+- Two fixes from that: the "Where the Trolleys Are Now" card had lost its side margins (a leftover from the version 5 edit), and a tapped stop now stays under the finger while the answer above the list grows.
+- The simulator copy in `native/ios/App/App/public/app.js` (ignored by git) reads `http://localhost:8898`. Run `native/build-www.sh` and sync before any real build.
 
 ## 2026-12-23 (evening, laptop): DRAFT version 4, position first (branch `new-first-screen`, not live, not on main)
 
