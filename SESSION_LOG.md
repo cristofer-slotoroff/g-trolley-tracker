@@ -2,6 +2,39 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 3 of the first screen (branch `new-first-screen`, not live, not on main)
+
+Cris on version 2: "I like the better visualization of all of the vehicles on the line, but... utility > style, and looking at this, I don't think WB vs. EB is clear enough at a glance", "choose a stop should be at the top for the iphone app", and "with njrides, we changed the web app first, and then we did the iphone app... i think that process makes way more sense". Waiting on his reaction to version 3.
+
+### What changed
+
+- Direction: gold is always westbound and runs up the left, green is always eastbound and runs down the right. Heads stay in view while the line scrolls. Each vehicle carries its direction's color and arrow.
+- Your Stop picker is the first thing under the header, on the website and in the app. It lists all 58 stops, shows the next one each way right there, and marks the stop on the line. Saved on the phone as `pcc_chosen_stop`.
+- Art: Cris's own flat trolley (`Graphics/trolley-front.png`, cut from his logo; the app icon on the line). The two buses with the SEPTA logo are deleted and replaced by a plain bus (`bus-front.svg`, `bus-tile.svg`), and `native/build-www.sh` copies the new files.
+- HARD RULE, same as NJ Rides since 2026-08-26: no transit agency logo or paint scheme ships, website or app. SEPTA bars its marks from commercial use. Names in plain text and line letters and colors stay. This replaces item 9 in `docs/APP-STORE-PLAN.md` ("judged low risk"). Apple's one rejection of this app (guideline 2.1) asked for information; it was not about SEPTA.
+- Picture: `docs/new-look-draft/first-screen-draft-3.png` (trolleys replayed from 9:00 AM on 2026-12-22; none were out that evening).
+
+### Checked on version 3
+
+- All 58 stops: the times under the picker match the line. Choice survives a reload and clears.
+- 320, 402 and 1200 px, trolleys, buses on, buses only (live), SEPTA down with and without saved positions, `?native=1` layout, no page errors.
+- Not checked: iPhone simulator, offline on the iPhone.
+
+### Order of work (Cris, 2026-12-23)
+
+1. Finish the whole website first: first screen, Directions, Analytics, Fellow Trackers. The Analytics roster still shows the old pixel trolley (`EB_PCC_App_Logo.svg`).
+2. Publish the website on his word.
+3. Then the iPhone app, Alerts screen included, as one update with the 2026-12-22 fixes.
+
+### Signing on the laptop (checked 2026-12-23)
+
+- Xcode 26.6, both certificates and the upload key work, and a signed archive builds. The App Store export FAILS: the two saved App Store profiles for this app belong to a certificate Apple no longer has (replaced 2026-08-28). New profiles are needed for the app and the widget, through the Xcode login or the API key. That is a change at Apple, so it waits for the iPhone step. The laptop has about 5 GB free.
+
+### Banked: the Trolley Operator game (Cris, 2026-12-23, "not urgent... we can tackle this lter")
+
+- His words: "it would be hilarious to have a "trolley operator" pixelated flash style game that is based on the notoriously treacherous girard avenue... like you have to vary your speed and make your scheduled stops so as to avoid people trying to make lefts from the trolley lane, pedestrians walking into traffic, people running red lights etc. it would also be funny if this game was only live when it's buses only and it said the usual message but "at least you can play 'trolley operator!'" or something to that effect".
+- It belongs in the "Bummer" message card. The old pixel trolley art fits the game.
+
 ## 2026-12-23: DRAFT, new first screen (branch `new-first-screen`, not live, not on main)
 
 Cris saw version 2 and said "not bad, and i think we are at a good understanding point here". He asked to keep it as a workable draft and to go on from the laptop. He has not said to publish it.

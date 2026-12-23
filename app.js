@@ -5460,11 +5460,11 @@ let feedState = { kind: 'loading', savedAt: null };
 const MAIN_STOPS = ['63rd', '52nd', 'Lncstr', '34th', 'Crnthn', 'Broad', '5th', 'Front', 'Lehigh', 'Wmrlnd']
     .map(shortName => G_LINE_STOPS_SIMPLE.findIndex(st => st.shortName === shortName));
 
-// One more stop, if the rider picks one. Kept on this phone only.
-const ADDED_STOP_KEY = 'pcc_added_stop';
-let addedStop = (() => {
-    const saved = parseInt(localStorage.getItem(ADDED_STOP_KEY), 10);
-    return G_LINE_STOPS_SIMPLE[saved] && !MAIN_STOPS.includes(saved) ? saved : -1;
+// The rider's own stop, if they pick one at the top of the screen. Kept on this phone only.
+const CHOSEN_STOP_KEY = 'pcc_chosen_stop';
+let chosenStop = (() => {
+    const saved = parseInt(localStorage.getItem(CHOSEN_STOP_KEY), 10);
+    return G_LINE_STOPS_SIMPLE[saved] ? saved : -1;
 })();
 
 const PLAIN_STOP_NAMES = {
@@ -5477,13 +5477,11 @@ function plainStopName(index) {
     return PLAIN_STOP_NAMES[name] || name;
 }
 
+// Cris's own trolley, and a plain bus. No transit agency logo or paint scheme ships on any screen.
 const VEHICLE_ART = {
-    pcc: { Eastbound: 'Graphics/EB_PCC_App_Logo.svg', Westbound: 'Graphics/WB PCC App Logo.svg' },
-    bus: { Eastbound: 'Graphics/Septa_Bus_EB.svg', Westbound: 'Graphics/Septa_Bus_WB.svg' }
+    pcc: { hero: 'Graphics/trolley-front.png', tile: 'Graphics/icon-192.png' },
+    bus: { hero: 'Graphics/bus-front.svg', tile: 'Graphics/bus-tile.svg' }
 };
-function vehicleArt(vehicle) {
-    return VEHICLE_ART[vehicle.isPCC ? 'pcc' : 'bus'][vehicle.direction === 'Westbound' ? 'Westbound' : 'Eastbound'];
-}
 
 // Trolleys, plus buses when the box is checked. Buses alone when no trolley is out.
 function vehiclesOnScreen() {
@@ -5517,7 +5515,7 @@ function renderHero(pccCount) {
     }
     // A bus takes the trolley's place in the picture when only buses are out.
     const art = document.getElementById('hero-art');
-    const src = VEHICLE_ART[feedState.kind !== 'none' && pccCount === 0 && trolleyData.length > 0 ? 'bus' : 'pcc'].Eastbound;
+    const src = VEHICLE_ART[feedState.kind !== 'none' && pccCount === 0 && trolleyData.length > 0 ? 'bus' : 'pcc'].hero;
     if (art && art.getAttribute('src') !== src) art.src = src;
 }
 
@@ -5540,10 +5538,10 @@ function renderNowMessage(pccCount, hasBuses) {
     box.innerHTML = `${title ? `<p class="message-title">${title}</p>` : ''}<p>${text}</p>`;
 }
 
-function setAddedStop(value) {
-    addedStop = value === '' ? -1 : Number(value);
-    if (addedStop < 0) localStorage.removeItem(ADDED_STOP_KEY);
-    else localStorage.setItem(ADDED_STOP_KEY, String(addedStop));
+function setChosenStop(value) {
+    chosenStop = value === '' ? -1 : Number(value);
+    if (chosenStop < 0) localStorage.removeItem(CHOSEN_STOP_KEY);
+    else localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
     renderLineMap();
 }
 
@@ -5591,38 +5589,58 @@ let lineRun = 0;
 async function renderLineMap() {
     const map = document.getElementById('trolley-list');
     const card = document.getElementById('trolley-details');
-    const select = document.getElementById('added-stop');
+    const select = document.getElementById('chosen-stop');
+    const stopCard = document.getElementById('stop-card');
     if (!map || !card) return;
     if (select && !select.options.length) {
         select.innerHTML = '<option value="">Choose a Stop</option>' + G_LINE_STOPS_SIMPLE
-            .map((_, i) => MAIN_STOPS.includes(i) ? '' : `<option value="${i}">${plainStopName(i)}</option>`).join('');
+            .map((_, i) => `<option value="${i}">${plainStopName(i)}</option>`).join('');
     }
-    if (select) select.value = addedStop < 0 ? '' : String(addedStop);
+    if (select) select.value = chosenStop < 0 ? '' : String(chosenStop);
 
     const run = ++lineRun;
     const vehicles = feedState.kind === 'none' ? [] : vehiclesOnScreen();
     const wasEmpty = card.hidden || !map.children.length;
     card.hidden = vehicles.length === 0;
+    if (stopCard) stopCard.hidden = card.hidden;
     if (vehicles.length === 0) return;
 
     // Minutes only from live positions: a saved copy is already out of date.
     if (feedState.kind !== 'live') {
         drawLine(map, vehicles, null, 'No Live Times');
+        drawChosenStop(null);
         return;
     }
     // Minutes are always for trolleys, even with buses on the line. Buses only when no trolley is out.
     const trolleys = vehicles.filter(v => v.isPCC);
-    const label = trolleys.length ? 'Next Trolley' : 'Next Bus';
+    const kind = trolleys.length ? 'Trolley' : 'Bus';
+    const label = `Minutes to the Next ${kind}`;
     if (wasEmpty) drawLine(map, vehicles, null, label);
     const arrivals = await nextArrivalsAlongLine(trolleys.length ? trolleys : vehicles);
-    if (run === lineRun) drawLine(map, vehicles, arrivals, label);
+    if (run !== lineRun) return;
+    drawLine(map, vehicles, arrivals, label);
+    drawChosenStop(arrivals, kind);
+}
+
+const minutesText = (minutes) => minutes <= 0 ? 'Now' : `${minutes} Min`;
+
+// The next one each way at the rider's own stop, right under the picker.
+function drawChosenStop(arrivals, kind) {
+    const box = document.getElementById('stop-result');
+    if (!box) return;
+    box.hidden = chosenStop < 0 || !arrivals;
+    if (box.hidden) return;
+    const way = (direction, side, arrow) => {
+        const found = arrivals(chosenStop, direction);
+        return `<p class="way ${side}"><b>${arrow} ${direction}</b><span class="way-min${found == null ? ' none' : ''}">${found == null ? `No ${kind} Coming` : minutesText(found)}</span></p>`;
+    };
+    box.innerHTML = way('Westbound', 'west', '&#9650;') + way('Eastbound', 'east', '&#9660;');
 }
 
 // The line from 63rd St down to Westmoreland: main stops in order, and each vehicle between the
-// stops it is between. Westbound on the left, eastbound on the right.
+// stops it is between. Westbound runs up the gold side, eastbound runs down the green side.
 function drawLine(map, vehicles, arrivals, label) {
-    document.getElementById('line-label').textContent = label;
-    const stops = [...MAIN_STOPS, ...(addedStop < 0 ? [] : [addedStop])].sort((a, b) => a - b);
+    const stops = [...new Set([...MAIN_STOPS, ...(chosenStop < 0 ? [] : [chosenStop])])].sort((a, b) => a - b);
     const placed = [];
     const unplaced = [];
     for (const vehicle of vehicles) {
@@ -5637,27 +5655,30 @@ function drawLine(map, vehicles, arrivals, label) {
 
     const minutes = (stop, direction) => {
         const found = arrivals && arrivals(stop, direction);
-        if (found == null) return '<span></span>';
-        return `<span class="line-min">${found <= 0 ? 'Now' : `${found} Min`}</span>`;
+        return `<span class="line-min">${found == null ? '' : minutesText(found)}</span>`;
     };
-    const car = (found) => found ? `
-        <div class="map-car ${found.side}">
-            <span class="map-art"><img src="${vehicleArt(found.vehicle)}" alt="${found.vehicle.isPCC ? 'PCC Trolley' : 'Bus'}, ${found.vehicle.direction}"></span>
-            <b>${found.vehicle.isPCC ? '' : 'Bus '}#${found.vehicle.vehicle}</b>
-            <span class="map-next">Next: ${plainStopName(found.next).replace(/ /g, '&nbsp;')}</span>
-        </div>` : '<span></span>';
+    const lanes = '<i class="lane west"></i><i class="lane east"></i>';
+    const car = (found) => {
+        if (!found) return '<span></span>';
+        const { vehicle, side, next } = found;
+        return `
+        <div class="map-car ${side}">
+            <img src="${VEHICLE_ART[vehicle.isPCC ? 'pcc' : 'bus'].tile}" alt="${vehicle.isPCC ? 'PCC Trolley' : 'Bus'}, ${vehicle.direction}">
+            <p><b>${side === 'west' ? '&#9650;' : '&#9660;'} ${vehicle.isPCC ? '' : 'Bus '}#${vehicle.vehicle}</b><span>Next: ${plainStopName(next).replace(/ /g, '&nbsp;')}</span></p>
+        </div>`;
+    };
 
-    map.innerHTML = stops.map((stop, i) => {
+    map.innerHTML = `<div class="label-row">${lanes}<p id="line-label">${label}</p></div>` + stops.map((stop, i) => {
         const transfer = G_LINE_STOPS_SIMPLE[stop].transferLines?.[0][0];
         const between = placed.filter(c => c.at > stop && c.at < (stops[i + 1] ?? Infinity));
         const west = between.filter(c => c.side === 'west');
         const east = between.filter(c => c.side === 'east');
         const cars = Array.from({ length: Math.max(west.length, east.length) }, (_, k) => `
-            <div class="line-row cars">${car(west[k])}<i class="line-dot${west[k] ? ' west' : ''}${east[k] ? ' east' : ''}"></i>${car(east[k])}</div>`);
+            <div class="car-row">${lanes}${car(west[k])}${car(east[k])}</div>`);
         return `
-            <div class="line-row">
+            <div class="stop-row${stop === chosenStop ? ' mine' : ''}">${lanes}
                 ${minutes(stop, 'Westbound')}
-                <span class="map-plate${stop === addedStop ? ' mine' : ''}">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</span>
+                <span class="map-plate">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</span>
                 ${minutes(stop, 'Eastbound')}
             </div>${cars.join('')}`;
     }).join('');

@@ -34,14 +34,13 @@
 <body>
     <div class="safe-top" aria-hidden="true"></div>
 
-    <!-- First screen (2026-12-22): how many trolleys are out, my stop, then the whole line. -->
+    <!-- First screen (2026-12-23): how many trolleys are out, one stop if the rider picks one, then the whole line. -->
     <section class="hero" id="hero" data-tab="now">
         <div class="hero-sky">
-            <div class="hero-skyline" aria-hidden="true"></div>
             <div class="hero-inner">
                 <p class="hero-name" id="hero-name">G Trolley Tracker</p>
                 <p class="hero-count" id="hero-count" aria-live="polite"><span class="hero-words">Checking for<br>PCC Trolleys...</span></p>
-                <div class="hero-art"><img id="hero-art" src="Graphics/EB_PCC_App_Logo.svg" alt=""></div>
+                <img id="hero-art" class="hero-art" src="Graphics/trolley-front.png" alt="">
             </div>
         </div>
         <div class="hero-band">
@@ -59,6 +58,14 @@
             <p class="subtitle">SEPTA Girard Avenue Line</p>
         </header>
 
+        <section class="now-card stop-card" id="stop-card" data-tab="now">
+            <div class="stop-head">
+                <label for="chosen-stop">Your Stop</label>
+                <select id="chosen-stop" onchange="setChosenStop(this.value)"></select>
+            </div>
+            <div class="ways stop-result" id="stop-result" aria-live="polite" hidden></div>
+        </section>
+
         <section class="now-card message-card" id="now-message" data-tab="now" hidden></section>
 
         <!-- Website only: appears by itself once the iPhone app is live on the App Store (checked in app.js). -->
@@ -71,16 +78,15 @@
             <span class="app-promo-arrow">&rarr;</span>
         </a>
 
-        <!-- The whole G Line, 63rd St at the top. Westbound on the left, eastbound on the right. -->
+        <!-- The whole G Line, 63rd St at the top. Westbound runs up the gold side, eastbound runs down the green side. -->
         <section class="now-card map-card" id="trolley-details" data-tab="now">
             <h2 class="visually-hidden" id="trolley-section-title">PCC Trolleys Running Now</h2>
-            <div class="map-heads"><span>&#9650; Westbound</span><span id="line-label">Next Trolley</span><span>Eastbound &#9660;</span></div>
+            <div class="ways map-heads">
+                <p class="way west"><b>&#9650; Westbound</b><span>To 63rd St</span></p>
+                <p class="way east"><b>&#9660; Eastbound</b><span>To Westmoreland</span></p>
+            </div>
             <div id="trolley-list" class="line-map"></div>
             <p id="map-others" class="map-others" hidden></p>
-            <div class="stop-head">
-                <label for="added-stop">Add Another Stop</label>
-                <select id="added-stop" onchange="setAddedStop(this.value)"></select>
-            </div>
             <label id="show-buses-toggle" class="show-buses-label" style="display: none;">
                 <input type="checkbox" id="show-buses-checkbox" onchange="toggleBusVisibility()">
                 <span>See buses on the G Line too?</span>

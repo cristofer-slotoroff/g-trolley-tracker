@@ -40,7 +40,7 @@ Recommended model: keep the website free. It is your Google and Gemini asset and
 6. Robustness. Show a clear "SEPTA data unavailable" screen instead of endless "Loading..." Apple removes apps that look broken (verified). Test in airplane mode.
 7. Phone fit. Safe-area padding for the notch, splash screen, full icon set, iPhone-only at first (skips iPad screenshots).
 8. Copy cleanup. Stray dashes in the app copy. Fixed 2026-08-15.
-9. Art. Logo done 2026-08-15 (Cris drew it; icon uses a text-free crop, full logo shows in the app header). The tiny bus icon depicts a real SEPTA bus with its logo; judged low risk 2026-08-15 and left as is. Swap only if SEPTA ever asks.
+9. Art. Logo done 2026-08-15 (Cris drew it; icon uses a text-free crop, full logo shows in the app header). The tiny bus icon depicts a real SEPTA bus with its logo; replaced 2026-12-23 with a plain bus. No transit agency logo or paint scheme ships.
 
 ## How it gets built
 
