@@ -2,6 +2,20 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 7, one stop tile and one trolley visual (branch `new-first-screen`, not live, not on main)
+
+Cris: "Let's settle on a design first... the appeal of the web app (and the iphone app one presumes) is that this does something clear, simple, and effective. thats why people dont use the septa app and thousands of them use this. unfortunately, this is becoming cluttered and redundant." RULE for this app: one job per tile, each fact in one place, ONE trolley visual.
+
+- "Where the Trolleys Are Now" is gone. The big one is the only visual, titled "Trolleys Running Now" or "Buses Running Now". His original side-view trolleys now stand on it, with the arrows, in place of the colored blocks.
+- "Choose a Stop" has the scrolling stops, the answer each way (stops away, about how long) and, in the iPhone app, the alert controls from the app on the App Store, same wording, new colors. "My stop" is the stop picked at the top of the tile. The Alerts tab is gone.
+- Once alerts are on, the setup folds: the alerts stay listed with Remove, and "Change My Alerts" opens it. My addition, to keep the trolleys near the top.
+- The website shows his "Get the iPhone App" words in the place where the app has alerts.
+- Four stops serve one direction only. The alert is saved for the corner that direction uses (Lancaster westbound saves 49th St).
+- Hero: seen straight on. The wire comes from behind, rests on the pole and passes overhead, a cross wire holds it, and rails spread toward the viewer. While trolleys are out, the ties step in four frames, the trolley rattles one pixel and the pole sparks every six seconds. Still when no trolley is out or for reduced motion. His trolley art is unchanged.
+- Picture, from the simulator: `docs/new-look-draft/first-screen-draft-7.png`.
+- Checked: alerts on, save, remove and fold against a stand-in server (nothing sent to the live one), buses on, feed down with and without saved positions, tap to choose, 320, 402 and 1200 px, Directions check unchanged, iPhone 17 Pro simulator. Not checked: a real alert arriving.
+- OPEN: 'Tap "See Trolley Analytics"' in the blurb (his words). Other screens wait until he settles this one.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 6, his notes from the phone (branch `new-first-screen`, not live, not on main)
 
 His notes, all built: the original little trolley icons back on "Where the Trolleys Are Now" with the arrows kept; a light blue header with black text on every tile; a wire on the trolley pole; the app title out of the spot right above "4 Trolleys Out Now"; "Your Stop" renamed "Choose a Stop" in the tile header; stops that scroll and adjust where they land on a phone; the blurb at the top, minimizable in the iPhone app and not on the website.
