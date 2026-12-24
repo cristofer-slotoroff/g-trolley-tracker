@@ -2,6 +2,20 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT Analytics, version 2, and an honest trip count (branch `new-first-screen`, not live, not on main)
+
+Cris on version 1: "yes it works, but some of the plain black text can be formatted better. i want to avoid any instance of a field dump. Can you clean that stuff up? Also, while this is far better organization, it is a bunch of successive tiles... id like a way for people to be able to easily find stuff on the page in a way that also doesnt slow down or clutter it for nav purposes"
+
+- A slim bar under the yellow band: Hours, Today, Records, Roster, History. It stays put, one tap jumps, and it marks the part being read. Same place as the My Stop bar on the first screen.
+- The lists of labels and values are gone. Best time is a gold strip, and the hour chart shades best and typical hours. Workhorse and Newest are two trolleys on their street. Seven little trolleys show the record day. True Trolley Days is a bar, 166 of 326 days since Feb 2026.
+- "Days Tracked: 212" was wrong: tracking has run 341 days, with trolleys on 212. It reads "212 of 341, Days With Trolleys".
+- TRIP COUNT. Cause, found by the Mac mini session: SEPTA lists one car under both directions at the same moment (423 times, on 112 of 212 days). The views broke those ties at random, so the total changed on every request, and false trips were counted. New rule: seen twice in a row, moved half a mile. 4,376 trips, not about 5,340. It misses GPS crossings of Broad St by 0.9 trips a day on average; the old rule missed by 6.6. Aug 17 and Nov 19 tie for Biggest Day at 46; the first to set a record keeps it.
+- Cris, told the total falls to about 4,376: "you have my yes on the trip count".
+- WAITING: the database is NOT changed yet. The change is views 1 and 2 in `supabase/analytics-views.sql`. This laptop cannot reach that database, and the app's safety check blocked this session from passing his yes to the Mac mini session. He can tell that session himself.
+- `netlify/lib/trips.js` is the same rule for today and for any single day, used by `pcc-stats` and `pcc-day-detail`. It goes live with the website. Until then the live day details use the old rule. 10 of 10 made-up cases pass; not yet compared with the views on real days.
+- Checked: 12 months, 212 days and every bar against the records; every jump at 320, 402 and 1200 px; no connection; Try Again; iPhone 17 Pro simulator.
+- Picture: `docs/new-look-draft/analytics-draft-2.png`.
+
 ## 2026-12-23 (evening, laptop): DRAFT Analytics, version 1 (branch `new-first-screen`, not live, not on main)
 
 Cris on Directions version 3: "yes. this looks great". Directions is approved.

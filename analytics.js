@@ -15,8 +15,11 @@ const plural = (count, word) => `${count.toLocaleString()} ${word}${count === 1 
 const dayOf = (date) => new Date(`${date}T12:00:00`);
 const dayText = (date, options) => dayOf(date).toLocaleDateString('en-US', options);
 const FULL_DAY = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' };
-const statTile = (title, body, id = '') => `<section class="now-card stat-tile"${id ? ` id="${id}"` : ''}><h2 class="tile-head">${title}</h2>${body}</section>`;
-const factRow = (label, value, detail = '') => `<div class="fact"><p><b>${label}</b>${detail ? `<span>${detail}</span>` : ''}</p><strong>${value}</strong></div>`;
+const statTile = (title, body, part = '') => `<section class="now-card stat-tile"${part ? ` id="part-${part}"` : ''}><h2 class="tile-head">${title}</h2>${body}</section>`;
+const bigFact = (value, label) => `<p class="big-fact"><b>${value}</b><span>${label}</span></p>`;
+const littleTrolleys = (count) => `<span class="little-trolleys" aria-hidden="true">${`<img src="${VEHICLE_ART.pcc}" alt="">`.repeat(count)}</span>`;
+// The bar that stays under the yellow band. One tap goes to that part of the page.
+const PARTS = [['hours', 'Hours'], ['today', 'Today'], ['records', 'Records'], ['roster', 'Roster'], ['history', 'History']];
 
 async function loadStats(attempt = 1) {
     const page = document.getElementById('stats-page');
@@ -50,34 +53,42 @@ function showStats(stats, notice = '') {
     statsView = stats;
     const days = stats.recentDays || [];
     if (!calendar.month && days.length) calendar.month = days[0].date.slice(0, 7);
-    document.getElementById('stats-page').innerHTML = [
-        notice && statTile('No Connection', `<p class="stat-note">${notice}</p>`),
-        usualTile(stats), todayTile(stats), recordsTile(stats), rosterTile(stats),
-        days.length ? statTile('Service History', '<div id="history"></div>', 'history-tile') : ''
-    ].join('');
+    const tiles = { hours: usualTile(stats), today: todayTile(stats), records: recordsTile(stats), roster: rosterTile(stats),
+        history: days.length ? statTile('Service History', '<div id="history"></div>', 'history') : '' };
+    const parts = PARTS.filter(([part]) => tiles[part]);
+    document.getElementById('stats-page').innerHTML = `
+        <nav class="part-bar" aria-label="Parts of this page"><div>${parts.map(([part, name]) => `<button type="button" data-part="${part}">${name}</button>`).join('')}</div></nav>
+        ${notice ? statTile('No Connection', `<p class="stat-note">${notice}</p>`) : ''}${parts.map(([part]) => tiles[part]).join('')}`;
+    markPart();
     drawHistory();
     if (stats.todayData?.pccCount) loadDay(stats.todayData.date, 'today-runs');
 }
 
 // ---------- When are trolleys usually running? ----------
 
+// "7am to 4pm" as [7, 16].
+function hourRange(text) {
+    const found = [...String(text || '').matchAll(/(\d+)\s*(am|pm)/gi)].map(m => (Number(m[1]) % 12) + (/p/i.test(m[2]) ? 12 : 0));
+    return found.length === 2 ? found : null;
+}
 function usualTile(stats) {
     const hours = (stats.concurrencyPattern || []).filter(h => h.hour >= FIRST_HOUR);
+    if (!hours.length) return '';
     const top = Math.ceil(Math.max(...hours.map(h => h.avgConcurrent), 1));
-    const busiest = hours.reduce((best, h) => (h.avgConcurrent > best.avgConcurrent ? h : best), hours[0]);
+    const best = hourRange(stats.bestHourRange);
+    const typical = hourRange(stats.typicalHoursFormatted);
+    const inside = (range, hour) => range && hour >= range[0] && hour < range[1];
     const lines = Array.from({ length: top }, (_, i) => `<i class="chart-line" style="bottom:${((i + 1) / top) * 100}%"><b>${i + 1}</b></i>`).join('');
-    const bars = hours.map(h => `<button type="button" class="chart-bar${h === busiest ? ' on' : ''}" data-hour="${h.hour}" aria-label="${usualText(h)}"><i style="height:${(h.avgConcurrent / top) * 100}%"></i></button>`).join('');
+    const bars = hours.map(h => `<button type="button" class="chart-bar ${inside(best, h.hour) ? 'best' : inside(typical, h.hour) ? 'typical' : ''}" aria-label="${usualText(h)}"><i style="height:${(h.avgConcurrent / top) * 100}%"></i></button>`).join('');
     return statTile('When Are Trolleys Usually Running?', `
         <p class="stat-note">Based on daily tracking data in the app, here's when PCC Trolleys typically run. Note: inclement weather and maintenance can affect service.</p>
-        ${stats.bestDay && stats.bestHourRange ? factRow('Best Time', `${stats.bestDay}, ${stats.bestHourRange}`) : ''}
-        ${stats.typicalHoursFormatted ? factRow('Typical Hours', stats.typicalHoursFormatted) : ''}
-        ${factRow('Days Tracked', stats.allTimeDaysWithService || stats.daysWithService || '--')}
+        ${best && stats.bestDay ? `<div class="best-time"><img src="${VEHICLE_ART.pccOnYellow}" alt=""><p><span>Best Time</span><b>${stats.bestDay}, ${stats.bestHourRange.replace(/ /g, '&nbsp;')}</b></p></div>` : ''}
         <h3>How Many Trolleys Run Each Hour?</h3>
         <div class="hour-chart"><div class="chart-area">${lines}<div class="chart-bars">${bars}</div></div>${hourMarks()}</div>
-        <p class="chart-say" id="usual-say" aria-live="polite">${busiest ? usualText(busiest) : ''}</p>
-        <p class="stat-note small">Average${stats.patternServiceDays ? ` over the last ${stats.patternServiceDays} days with trolleys` : ''}. Tap an hour to see its numbers.</p>`);
+        <p class="cal-key">${best ? '<span><i class="shade-3"></i>Best time</span>' : ''}${typical ? `<span><i class="shade-2"></i>Typical hours, ${stats.typicalHoursFormatted.replace(/ /g, '&nbsp;')}</span>` : ''}</p>
+        <p class="chart-say" id="usual-say" aria-live="polite">Average${stats.patternServiceDays ? ` of the last ${stats.patternServiceDays} days with trolleys` : ''}. Tap an hour.</p>`, 'hours');
 }
-const usualText = (h) => `${hourName(h.hour)}: ${h.avgConcurrent} trolley${h.avgConcurrent === 1 ? '' : 's'} on average, ${h.maxConcurrent} at most`;
+const usualText = (h) => `${hourName(h.hour)}: ${h.avgConcurrent} on average, ${h.maxConcurrent} at most`;
 const hourMarks = () => `<div class="hour-marks" aria-hidden="true">${HOUR_MARKS.map(hour => `<span style="left:${((hour - FIRST_HOUR) / (LAST_HOUR - FIRST_HOUR)) * 100}%">${hourName(hour)}</span>`).join('')}</div>`;
 
 // ---------- One day: a line for each trolley ----------
@@ -85,8 +96,8 @@ const hourMarks = () => `<div class="hour-marks" aria-hidden="true">${HOUR_MARKS
 function todayTile({ todayData: today }) {
     if (!today) return '';
     const title = `Today's Trolleys: ${dayText(today.date, { weekday: 'long', month: 'short', day: 'numeric' })}`;
-    if (!today.pccCount) return statTile(title, '<p class="stat-note">No PCC service observed yet today. Tracking in progress...</p>');
-    return statTile(title, `<div id="today-runs"><p class="stat-note">${plural(today.pccCount, 'trolley')} so far.</p></div>`);
+    if (!today.pccCount) return statTile(title, '<p class="stat-note">No PCC service observed yet today. Tracking in progress...</p>', 'today');
+    return statTile(title, `<div id="today-runs"><p class="stat-note">${plural(today.pccCount, 'trolley')} so far.</p></div>`, 'today');
 }
 
 async function loadDay(date, into) {
@@ -132,7 +143,7 @@ function dayRuns(day) {
     const times = cars.flatMap(car => [clockHours(car.firstSeen), clockHours(car.lastSeen)]);
     const firstCar = cars.find(car => clockHours(car.firstSeen) === Math.min(...times));
     const lastCar = cars.find(car => clockHours(car.lastSeen) === Math.max(...times));
-    return `<p class="day-sum"><b>${plural(cars.length, 'trolley')}, ${plural(day.totalTrips || 0, 'trip')}</b><span>${firstCar?.firstSeen || ''} to ${lastCar?.lastSeen || ''}</span></p>
+    return `<p class="day-sum"><b>${plural(cars.length, 'Trolley')}</b><span>${plural(day.totalTrips || 0, 'trip')}, ${firstCar?.firstSeen || ''} to ${lastCar?.lastSeen || ''}</span></p>
         <div class="runs">${rows}<div class="run marks"><b></b>${hourMarks()}<span></span></div></div>`;
 }
 
@@ -142,18 +153,20 @@ function recordsTile(stats) {
     const r = stats.allTimeRecords;
     if (!r) return '';
     const { mostDays, mostTrips } = r.workhorse;
-    const oneCar = String(mostDays.vehicleId) === String(mostTrips.vehicleId);
-    const toDay = (date, row) => `<button type="button" class="fact-button" data-day="${date}">${row}${chevron}</button>`;
-    return statTile('All-Time Stats', [
-        oneCar ? factRow('Workhorse Trolley', `#${mostDays.vehicleId}`, `${mostDays.daysActive} days in service, ${mostDays.totalTrips.toLocaleString()} trips`)
-            : factRow('Workhorse Trolley', `#${mostDays.vehicleId}`, `${mostDays.daysActive} days in service. Most trips: #${mostTrips.vehicleId}, ${mostTrips.totalTrips.toLocaleString()}`),
-        factRow('Newest Trolley', `#${r.newest.vehicleId}`, `First seen ${dayText(r.newest.firstSeen, FULL_DAY)}`),
-        toDay(r.biggestDay.date, factRow('Biggest Day', plural(r.biggestDay.totalTrips, 'trip'), dayText(r.biggestDay.date, FULL_DAY))),
-        toDay(r.mostVehiclesDay.date, factRow('Most Trolleys in One Day', r.mostVehiclesDay.count, dayText(r.mostVehiclesDay.date, FULL_DAY))),
-        stats.peakConcurrent > 0 ? factRow('Most Trolleys at Once', stats.peakConcurrent) : '',
-        r.trueTrolleyDays !== null ? factRow('True Trolley Days', r.trueTrolleyDays, 'Days mostly served by trolleys, not buses (tracked since Feb 2026)') : '',
-        factRow('Total Trips Recorded', r.totalTrips.toLocaleString(), 'Across all tracked days')
-    ].join(''));
+    const portrait = (car, title, line) => `<div class="portrait"><span class="stand"><img src="${VEHICLE_ART.pcc}" alt=""></span><b>#${car.vehicleId}</b><strong>${title}</strong><span>${line}</span></div>`;
+    const toDay = (date, title, value, picture) => `<button type="button" class="record" data-day="${date}"><span><b>${title}</b><small>${dayText(date, FULL_DAY)}</small></span><strong>${value}</strong>${chevron}${picture}</button>`;
+    const tracked = stats.recentDays || [];
+    const sinceFeb = tracked.filter(day => day.date >= '2026-02-01').length; // buses are counted from then on
+    return statTile('All-Time Stats', `
+        <div class="big-facts">${bigFact(r.totalTrips.toLocaleString(), 'Trolley Trips')}${bigFact(`${stats.allTimeDaysWithService}${tracked.length ? ` <small>of ${tracked.length}</small>` : ''}`, 'Days With Trolleys')}</div>
+        <div class="portraits">
+            ${portrait(mostDays, 'Workhorse Trolley', plural(mostDays.daysActive, 'day'))}
+            ${String(mostDays.vehicleId) === String(mostTrips.vehicleId) ? '' : portrait(mostTrips, 'Most Trips', plural(mostTrips.totalTrips, 'trip'))}
+            ${portrait(r.newest, 'Newest Trolley', `Since ${dayText(r.newest.firstSeen, { month: 'short', day: 'numeric' })}`)}
+        </div>
+        ${toDay(r.mostVehiclesDay.date, 'Most Trolleys in One Day', r.mostVehiclesDay.count, littleTrolleys(r.mostVehiclesDay.count))}
+        ${toDay(r.biggestDay.date, 'Biggest Day', plural(r.biggestDay.totalTrips, 'trip'), '')}
+        ${r.trueTrolleyDays !== null && sinceFeb ? `<div class="record"><span><b>True Trolley Days</b><small>Days mostly served by trolleys, not buses</small></span><strong>${r.trueTrolleyDays}</strong><span class="share-bar"><i style="width:${(r.trueTrolleyDays / sinceFeb) * 100}%"></i></span><small class="share-say">Of ${sinceFeb} days since Feb 2026</small></div>` : ''}`, 'records');
 }
 const chevron = '<svg class="go" viewBox="0 0 8 12" aria-hidden="true"><path d="M1.5 1l5 5-5 5"/></svg>';
 
@@ -166,20 +179,20 @@ function rosterTile(stats) {
     const rows = cars.map(car => {
         const id = String(car.vehicleId);
         const facts = [
-            typeof car.totalTrips === 'number' && factRow('Trips', car.totalTrips.toLocaleString()),
-            car.daysPerWeek && factRow('Days a Week', car.daysPerWeek),
-            car.firstSeen && factRow('First Seen', dayText(car.firstSeen, { month: 'short', day: 'numeric', year: 'numeric' })),
-            car.lastSeen && factRow('Last Ran', lastRan(car.lastSeen))
+            typeof car.totalTrips === 'number' && bigFact(car.totalTrips.toLocaleString(), 'Trips'),
+            car.daysPerWeek && bigFact(car.daysPerWeek, 'Days a Week'),
+            car.firstSeen && bigFact(dayText(car.firstSeen, { month: 'short', day: 'numeric' }), 'First Seen'),
+            car.lastSeen && bigFact(lastRan(car.lastSeen), 'Last Ran')
         ].filter(Boolean).join('');
         return `<li${id === openCar ? ' class="open"' : ''}><button type="button" class="roster-row" data-car="${id}" aria-expanded="${id === openCar}">
             <img src="${VEHICLE_ART.pcc}" alt=""><b>#${id}</b><span class="roster-bar"><i style="width:${(car.daysActive / most) * 100}%"></i></span><span>${plural(car.daysActive, 'day')}</span>
-            <svg class="fold" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button><div class="roster-more"><div>${facts}</div></div></li>`;
+            <svg class="fold" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button><div class="roster-more"><div><div class="big-facts four">${facts}</div></div></div></li>`;
     }).join('');
-    return statTile('PCC Trolley Roster', `<p class="stat-note">Ranked by days in service. Tap a trolley for stats.</p><ul class="roster">${rows}</ul>`);
+    return statTile('PCC Trolley Roster', `<p class="stat-note">Ranked by days in service. Tap a trolley for stats.</p><ul class="roster">${rows}</ul>`, 'roster');
 }
 function lastRan(date) {
     const local = (back) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString('en-CA'); };
-    return date === local(0) ? 'Today' : date === local(1) ? 'Yesterday' : dayText(date, { month: 'short', day: 'numeric', year: 'numeric' });
+    return date === local(0) ? 'Today' : date === local(1) ? 'Yesterday' : dayText(date, { month: 'short', day: 'numeric' });
 }
 
 // ---------- Service history: a calendar, one month at a time ----------
@@ -205,11 +218,29 @@ function drawHistory() {
     }).join('');
     box.innerHTML = `
         <label class="month-pick"><span>Month</span><select id="history-month">${months.map(m => `<option value="${m}"${m === calendar.month ? ' selected' : ''}>${dayText(`${m}-01`, { month: 'long', year: 'numeric' })}</option>`).join('')}</select></label>
-        <p class="day-sum"><b>${running.length} of ${plural(inMonth.length, 'day')} with trolleys</b><span>${plural(trips, 'trip')}</span></p>
+        <div class="big-facts">${bigFact(`${running.length} <small>of ${inMonth.length}</small>`, 'Days With Trolleys')}${bigFact(trips.toLocaleString(), 'Trolley Trips')}</div>
         <div class="calendar">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(name => `<b>${name}</b>`).join('')}${'<span></span>'.repeat(blanks)}${cells}</div>
         <p class="cal-key">${['None', '1 or 2', '3 or 4', '5+ trolleys'].map((text, i) => `<span><i class="shade-${i}"></i>${text}</span>`).join('')}</p>
-        ${calendar.day ? `<h3>${dayText(calendar.day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h3><div id="history-day"><p class="stat-note">Loading hourly detail...</p></div>` : '<p class="stat-note small">Tap a day to see hourly detail.</p>'}`;
+        ${calendar.day ? `<h3>${dayText(calendar.day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h3><div id="history-day"><p class="stat-note">Loading hourly detail...</p></div>` : '<p class="stat-note">Tap a day to see hourly detail.</p>'}`;
     if (calendar.day) loadDay(calendar.day, 'history-day');
+}
+
+// ---------- Getting around the page ----------
+
+function goTo(part) {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(`part-${part}`)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+}
+// The bar marks the part being read: the last one whose top has reached the bar, or the last of all at the end.
+function markPart() {
+    if (document.body.dataset.screen !== 'stats') return;
+    const buttons = [...document.querySelectorAll('.part-bar button')];
+    if (!buttons.length) return;
+    const line = document.querySelector('.part-bar').getBoundingClientRect().bottom + 30;
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    const passed = buttons.filter(button => document.getElementById(`part-${button.dataset.part}`).getBoundingClientRect().top <= line);
+    const now = atEnd ? buttons[buttons.length - 1] : passed[passed.length - 1] || buttons[0];
+    buttons.forEach(button => (button === now ? button.setAttribute('aria-current', 'true') : button.removeAttribute('aria-current')));
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -217,11 +248,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const open = () => { if (document.body.dataset.screen === 'stats' && !statsLoaded) loadStats(); };
     document.addEventListener('screen', open);
     open();
+    let frame = 0;
+    window.addEventListener('scroll', () => { frame ||= requestAnimationFrame(() => { frame = 0; markPart(); }); }, { passive: true });
+    document.querySelector('#band-mini button').addEventListener('click', () => { if (document.body.dataset.screen === 'stats') loadStats(); });
     page.addEventListener('click', (event) => {
         const bar = event.target.closest('.chart-bar');
         const car = event.target.closest('.roster-row');
         const day = event.target.closest('[data-day]');
-        if (bar) {
+        const part = event.target.closest('[data-part]');
+        if (part) goTo(part.dataset.part);
+        else if (bar) {
             page.querySelectorAll('.chart-bar').forEach(el => el.classList.toggle('on', el === bar));
             document.getElementById('usual-say').textContent = bar.getAttribute('aria-label');
         } else if (car) {
@@ -232,11 +268,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 row.setAttribute('aria-expanded', row.dataset.car === openCar);
             });
         } else if (day) {
-            const fromRecord = day.classList.contains('fact-button');
+            const fromRecord = day.classList.contains('record');
             calendar.day = !fromRecord && calendar.day === day.dataset.day ? null : day.dataset.day;
             if (calendar.day) calendar.month = calendar.day.slice(0, 7);
             drawHistory();
-            if (fromRecord) document.getElementById('history-tile').scrollIntoView({ behavior: 'smooth' });
+            if (fromRecord) goTo('history');
         }
     });
     page.addEventListener('change', (event) => {

@@ -2947,20 +2947,55 @@ body:is([data-screen="ride"], [data-screen="stats"]) footer { order: 2; }
    One green for every count of trolleys. A label sits left, its number right, on every tile. */
 .stat-tile > :not(.tile-head) { margin-left: 14px; margin-right: 14px; }
 .stat-tile > :last-child { margin-bottom: 14px; }
-.stat-tile h3 { margin: 18px 0 10px; color: var(--ink); font-size: 1rem; font-weight: 800; line-height: 1.3; text-wrap: balance; border: 0; padding: 0; }
+.stat-tile h3 { margin: 18px 0 10px; text-align: center; color: var(--ink); font-size: 1rem; font-weight: 800; line-height: 1.3; text-wrap: balance; border: 0; padding: 0; }
 .stat-tile > h3 { margin-left: 14px; margin-right: 14px; }
-.stat-note { margin: 12px 0 0; font-size: 0.95rem; line-height: 1.45; text-wrap: pretty; }
-.stat-note.small { margin-top: 6px; font-size: 0.88rem; text-align: center; text-wrap: balance; }
+.stat-note { margin: 12px 0 0; color: var(--ink-2); font-size: 0.9rem; line-height: 1.45; text-align: center; text-wrap: balance; }
 .stat-tile .panel-done { width: calc(100% - 28px); }
 
-.fact { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 9px 0; }
-.fact p { margin: 0; min-width: 0; line-height: 1.3; }
-.fact b { display: block; font-size: 0.98rem; font-weight: 700; }
-.fact span { display: block; margin-top: 1px; font-size: 0.88rem; color: var(--ink-2); text-wrap: balance; }
-.fact strong { flex: none; max-width: 62%; font-size: 1.05rem; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
-.fact + .fact, .fact + .fact-button, .fact-button + .fact, .fact-button + .fact-button { border-top: 1px solid var(--paper-line); }
-.fact-button { display: flex; align-items: center; gap: 10px; width: calc(100% - 28px); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.fact-button .fact { flex: 1; min-width: 0; }
+/* Sits where the My Stop bar sits. */
+.part-bar { position: sticky; top: calc(54px + env(safe-area-inset-top)); z-index: 7; margin: -12px -12px 12px; padding: 8px 12px; background: #10281b; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); }
+.part-bar div { display: flex; overflow: hidden; border-radius: 12px; background: var(--paper); }
+.part-bar button { flex: 1 1 auto; min-width: 0; min-height: 42px; padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer; }
+.part-bar button[aria-current] { background: var(--plate-red); color: #fff; }
+.stat-tile { scroll-margin-top: calc(124px + env(safe-area-inset-top)); }
+
+/* A number to read across a room, and what it counts under it. */
+.big-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.big-fact { margin: 0; text-align: center; }
+.big-fact b { display: block; font-size: 1.75rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.big-fact b small { font-size: 1.05rem; letter-spacing: 0; }
+.big-fact span { display: block; margin-top: 2px; color: var(--ink-2); font-size: 0.85rem; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.big-facts.four { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; margin: 2px 0 12px; }
+.big-facts.four b { font-size: 1.1rem; letter-spacing: 0; }
+.big-facts.four span { font-size: 0.78rem; }
+.little-trolleys { display: inline-flex; gap: 3px; }
+.little-trolleys img { height: 34px; width: auto; }
+
+.best-time { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; padding: 8px 12px; border-radius: 12px; background: var(--band); }
+.best-time img { height: 62px; width: auto; }
+.best-time p { margin: 0; line-height: 1.25; }
+.best-time span { display: block; font-size: 0.88rem; font-weight: 700; }
+.best-time b { display: block; font-size: 1.2rem; font-weight: 800; }
+
+/* A trolley standing on its own street, as on the first screen. */
+.portraits { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 16px; margin-bottom: 6px; text-align: center; }
+.portrait > * { display: block; }
+.portrait .stand { margin-bottom: 7px; padding-top: 8px; border-radius: 12px; background: linear-gradient(var(--sky) 66%, var(--band) 0); }
+.portrait img { display: block; height: 82px; width: auto; margin: 0 auto; padding-bottom: 8px; box-sizing: content-box; }
+.portrait b { font-size: 1.35rem; font-weight: 800; line-height: 1.15; }
+.portrait strong { font-size: 0.92rem; font-weight: 700; }
+.portrait > span:last-child { color: var(--ink-2); font-size: 0.85rem; font-weight: 600; }
+
+.record { display: grid; grid-template-columns: minmax(0, 1fr) auto 8px; align-items: center; gap: 6px 10px; width: calc(100% - 28px); padding: 12px 0; border: 0; border-top: 1px solid var(--paper-line); background: none; color: var(--ink); font: inherit; text-align: left; }
+button.record { cursor: pointer; }
+.record b { display: block; font-size: 1rem; font-weight: 800; line-height: 1.3; }
+.record small { display: block; color: var(--ink-2); font-size: 0.85rem; font-weight: 600; line-height: 1.35; }
+.record > strong { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+div.record > strong { grid-column: 2 / 4; }
+.record .little-trolleys, .share-bar, .share-say { grid-column: 1 / -1; }
+.record .little-trolleys img { height: 44px; }
+.share-bar { height: 16px; border-radius: 8px; background: #e6dfc8; overflow: hidden; }
+.share-bar i { display: block; height: 100%; border-radius: 8px; background: var(--east); }
 .go { flex: none; width: 8px; height: 12px; fill: none; stroke: var(--plate-red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Hours run left to right, 5am to midnight, on every chart. */
@@ -2970,14 +3005,19 @@ body:is([data-screen="ride"], [data-screen="stats"]) footer { order: 2; }
 .chart-line b { position: absolute; left: -16px; top: -9px; font-size: 0.8rem; font-weight: 700; font-style: normal; line-height: 18px; }
 .chart-bars { position: absolute; inset: 0; display: flex; }
 .chart-bar { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; border: 0; background: none; cursor: pointer; }
-.chart-bar i { width: 100%; background: var(--east); border-radius: 4px 4px 0 0; opacity: 0.62; }
-.chart-bar.on i { opacity: 1; }
+.chart-bar i { width: 100%; background: #bcd6c4; border-radius: 4px 4px 0 0; }
+.chart-bar.typical i { background: #6fa886; }
+.chart-bar.best i { background: var(--east); }
+.chart-bar.on i { box-shadow: 0 0 0 2.5px var(--plate-red); }
+.hour-chart:has(.on) ~ .chart-say { color: var(--ink); font-weight: 800; }
 .hour-marks { position: relative; height: 20px; }
 .hour-marks span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 0.78rem; font-weight: 600; line-height: 16px; white-space: nowrap; }
-.chart-say { margin: 8px 0 0; font-weight: 800; text-align: center; text-wrap: balance; }
+.chart-say { margin: 6px 0 0; color: var(--ink-2); font-size: 0.9rem; font-weight: 600; text-align: center; text-wrap: balance; }
 
 /* One trolley, one line. */
-.day-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 12px 0 8px; font-size: 0.98rem; font-variant-numeric: tabular-nums; }
+.day-sum { margin: 12px 0 10px; line-height: 1.3; text-align: center; }
+.day-sum b { display: block; font-size: 1.25rem; font-weight: 800; }
+.day-sum span { color: var(--ink-2); font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .run { display: grid; grid-template-columns: 50px minmax(0, 1fr) 58px; align-items: center; gap: 8px; min-height: 32px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .run b { font-weight: 800; }
 .run > span:last-child { text-align: right; white-space: nowrap; font-weight: 600; }
@@ -2998,8 +3038,7 @@ body:is([data-screen="ride"], [data-screen="stats"]) footer { order: 2; }
 .roster li.open .fold { transform: scaleY(-1); }
 .roster-more { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.25s ease, visibility 0.25s; }
 .roster li.open .roster-more { grid-template-rows: 1fr; visibility: visible; }
-.roster-more > div { min-height: 0; overflow: hidden; padding-left: 38px; }
-.roster-more .fact { min-height: 36px; padding: 5px 0; }
+.roster-more > div { min-height: 0; overflow: hidden; }
 
 .month-pick { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 12px; font-weight: 700; }
 .month-pick span { color: var(--ink-2); font-size: 0.92rem; }
@@ -3023,4 +3062,8 @@ body:is([data-screen="ride"], [data-screen="stats"]) footer { order: 2; }
     .cal-day { height: 36px; }
     .hour-marks span { font-size: 0.7rem; }
     .cal-key { gap: 4px 9px; font-size: 0.78rem; }
+    .part-bar button { font-size: 0.82rem; }
+    .best-time { gap: 9px; }
+    .best-time b { font-size: 1.05rem; }
+    .record .little-trolleys img { height: 36px; }
 }
