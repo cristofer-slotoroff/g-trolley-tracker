@@ -41,7 +41,7 @@ Pay once and keep it. No subscriptions, no ads, no accounts, no tracking.
 Philly Trolleys is an independent project made in Philadelphia. It is not affiliated with SEPTA. Vehicle positions and schedules come from SEPTA's public data feeds.
 ```
 
-## What's New, version 1.1 (drafted 2026-12-24, waits on Cris)
+## What's New, version 1.1 (sent to Apple 2026-12-24)
 
 ```
 A new look, start to finish.
@@ -104,5 +104,5 @@ Command to capture: `xcrun simctl io <udid> screenshot shot.png` on the 17 Pro M
 
 ## Version and build
 
-- On sale: version 1.0, build 4. Next: version 1.1, build 5. Bump the build number for every upload; bump the version for every public release.
+- On sale: version 1.0, build 4. In review since 2026-12-24: version 1.1, build 5. Bump the build number for every upload; bump the version for every public release.
 - Release: manual release after approval, so the launch day can be chosen.

@@ -2,6 +2,15 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-24 (morning, laptop): version 1.1 is WAITING FOR REVIEW at Apple, and the website has the new logo
+
+Cris, after trying build 5 on his phone: "Looks great. Send it. Once you have done so, I'd like to change the main site logo / web app logo on the G Trolley Tracker to the Philly Trolleys new logo."
+
+- `node native/store-page.mjs fill 1.1 5`, then `show`, then `submit`: What's New, one changed line in the description (widgets), seven new pictures, up to date reviewers' notes. Read back before it was sent.
+- Release is manual, as with 1.0. After Apple approves, it goes on sale only when Cris says so.
+- Website: the new logo in the browser tab, on the home screen when someone saves the site, on the iPhone app's card, and on About, Support and Privacy. The picture shown when someone shares the link is new too (`Graphics/share-picture.png`); it was the old yellow pixel trolley, which stays in the folder. All drawn by `scripts/make-logo.py`.
+- A site already saved to a home screen keeps its old icon until it is removed and added again.
+
 ## 2026-12-24 (morning, laptop): version 1.1, build 5, is uploaded to TestFlight. NOT sent for review.
 
 Cris: "once thats done, lets get it to the app store".

@@ -5,7 +5,7 @@ the same far point as the top of the app (index.html). His trolley itself is unt
 Usage: python3 scripts/make-logo.py [folder: draw there instead of replacing the real files]"""
 import sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 SKY, GOLD, WIRE, RAIL, INK = (218, 240, 241), (245, 206, 2), (74, 83, 88), (86, 91, 93), (29, 35, 38)
@@ -48,3 +48,16 @@ for name, (art, size) in files.items():
     out = Path(sys.argv[1]) / Path(name).name if len(sys.argv) > 1 else ROOT / name
     (art if art.width == size else art.resize((size, size), Image.LANCZOS)).save(out, optimize=True)
     print(out.name, size)
+
+# The tab icon for browsers that ask for /favicon.ico, and the picture shown when someone shares the link (1200 by 630).
+folder = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+icon.resize((48, 48), Image.LANCZOS).save((folder or ROOT) / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
+art = icon.resize((630, 630), Image.LANCZOS)
+share = art.crop((0, 0, 1, 630)).resize((1200, 630))  # the same sky and gold, all the way across
+share.paste(art, (545, 0))
+d = ImageDraw.Draw(share)
+font = ImageFont.truetype('/System/Library/Fonts/SFNS.ttf', 112)
+font.set_variation_by_axes([{b'Weight': 860, 'Weight': 860}.get(a['name'], a['default']) for a in font.get_variation_axes()])
+d.multiline_text((72, 118), 'G Trolley\nTracker', font=font, fill=(20, 33, 26), spacing=14)
+share.save((folder or ROOT / 'Graphics') / 'share-picture.png', optimize=True)
+print('share-picture.png 1200 by 630')
