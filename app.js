@@ -5592,7 +5592,7 @@ function plainStopName(index) {
 }
 
 // Cris's own trolley, and a plain bus. No transit agency logo or paint scheme ships on any screen.
-const VEHICLE_ART = { pcc: 'Graphics/trolley-front.png', bus: 'Graphics/bus-front.svg' };
+const VEHICLE_ART = { pcc: 'Graphics/trolley-front.png', pccOnYellow: 'Graphics/trolley-front-dark-pole.png', bus: 'Graphics/bus-front.svg' };
 
 // Trolleys, plus buses when the box is checked. Buses alone when no trolley is out.
 function vehiclesOnScreen() {
@@ -5870,15 +5870,17 @@ async function renderLineMap() {
 // The bar: my stop, then the next car each way. "5 stops (~6m)". A bell marks a direction with an alert.
 const BELL = '<svg class="bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>';
 function drawMyBar() {
-    const next = document.getElementById('bar-next');
-    if (!next) return;
+    const sides = { Westbound: document.getElementById('bar-west'), Eastbound: document.getElementById('bar-east') };
+    if (!sides.Westbound) return;
     const picked = localStorage.getItem(CHOSEN_STOP_KEY) !== null || myStopOpen;
-    document.getElementById('bar-label').textContent = picked ? 'My Stop' : '';
     document.getElementById('bar-name').textContent = picked ? plainStopName(chosenStop) : 'Choose My Stop';
     const vehicles = lineView?.counted;
-    next.hidden = !vehicles || !picked;
-    if (next.hidden) return;
-    next.innerHTML = `<span>Next${lineView.kind === 'Bus' ? '<br>Bus' : ''}:</span>` + [['Westbound', 'west', 'WB'], ['Eastbound', 'east', 'EB']].map(([direction, side, short]) => {
+    const answer = !!vehicles && picked;
+    // "Next" is said once, for both sides.
+    document.getElementById('bar-label').textContent = !picked ? '' : !answer ? 'My Stop' : lineView.kind === 'Bus' ? 'Next Bus at My Stop' : 'Next at My Stop';
+    for (const [direction, side, short] of [['Westbound', 'west', 'WB'], ['Eastbound', 'east', 'EB']]) {
+        sides[direction].hidden = !answer;
+        if (!answer) continue;
         const stop = boardingStop(chosenStop, direction);
         const found = nextCarTo(stop, direction, vehicles);
         const minutes = found && lastMinutes ? lastMinutes(stop, direction) : null;
@@ -5886,38 +5888,44 @@ function drawMyBar() {
         const away = !found ? 'None' : !found.stops ? 'Here Now' : `${found.stops} ${found.stops === 1 ? 'stop' : 'stops'}`;
         const bell = IS_NATIVE && alertsWanted() && alertFor(direction, stop) ? BELL : '';
         const board = stop === chosenStop ? '' : `<small>at ${plainStopName(stop)}</small>`;
-        return `<p class="${side}"><small>${side === 'west' ? `&#9664; ${short}${time}${bell}` : `${bell}${short}${time} &#9654;`}</small><b>${away}</b>${board}</p>`;
-    }).join('');
+        sides[direction].innerHTML = `<small>${side === 'west' ? `&#9664; ${short}${time}${bell}` : `${bell}${short}${time} &#9654;`}</small><b>${away}</b>${board}`;
+    }
 }
 
-// Every stop from 63rd St down to Westmoreland, with each car between the stops it is between.
+// Every stop from 63rd St down to Westmoreland. A car rides its lane beside the stop it is at or nearest,
+// drawn a little above or below when it is between two, and that stop's row lights up in the lane's color.
 // Westbound runs up the gold side, eastbound runs down the green side.
 function drawEveryStop(map, vehicles) {
     const lanes = '<i class="lane west"></i><i class="lane east"></i>';
-    // Each trolley rides its own direction's lane.
-    const car = (vehicle) => {
+    const rider = (vehicle, k) => {
+        const { at, pos, near } = vehicle.spot;
         const west = vehicle.direction === 'Westbound';
-        const short = vehicle.endsAt !== (west ? 0 : G_LINE_STOPS_SIMPLE.length - 1);
-        return `
-            <div class="car-row ${west ? 'west' : 'east'}">${lanes}
-                <img src="${VEHICLE_ART[vehicle.isPCC ? 'pcc' : 'bus']}" alt="${vehicle.isPCC ? 'PCC Trolley' : 'Bus'}, ${vehicle.direction}">
-                <p><b>${west ? '&#9650;' : '&#9660;'} ${carName(vehicle)}</b><span>${noWrap(placeText(vehicle))}</span>${short ? `<span>${noWrap(`To ${plainStopName(vehicle.endsAt)}`)}</span>` : ''}</p>
-            </div>`;
+        const art = !vehicle.isPCC ? VEHICLE_ART.bus : west ? VEHICLE_ART.pccOnYellow : VEHICLE_ART.pcc;
+        return `<img class="rider ${west ? 'west' : 'east'}" style="--off:${at ? 0 : Math.round((pos - near) * 30)}px;--k:${k}" src="${art}" alt="${vehicle.isPCC ? 'PCC Trolley' : 'Bus'} ${vehicle.vehicle}, ${vehicle.direction}, ${placeText(vehicle)}">`;
     };
-    // The gap a car sits in: the row number of the stop above it. A car at a stop sits right behind that stop.
-    const gapOf = ({ spot, direction }) => spot.at ? spot.near - (direction === 'Westbound' ? 0 : 1) : Math.floor(spot.pos);
-    const carsAfter = (stop) => {
-        return vehicles.filter(v => gapOf(v) === stop).sort((a, b) => a.spot.pos - b.spot.pos).map(car).join('');
+    // The number, and only what the picture cannot say: waiting at its first stop, an old position, a short trip.
+    const who = (vehicle) => {
+        const west = vehicle.direction === 'Westbound';
+        const old = vehicle.seenAt && Date.now() - vehicle.seenAt > 3 * 60000 ? `Seen ${formatTime(new Date(vehicle.seenAt))}` : '';
+        const short = vehicle.endsAt !== (west ? 0 : G_LINE_STOPS_SIMPLE.length - 1) ? (vehicle.endsAt === vehicle.spot.near ? 'Last Stop' : `To ${plainStopName(vehicle.endsAt)}`) : '';
+        const more = old || short || (vehicle.spot.waiting ? 'Waiting' : '');
+        return `<b>${west ? '&#9650; ' : ''}#${vehicle.vehicle}${west ? '' : ' &#9660;'}</b>${more ? `<small>${more}</small>` : ''}`;
     };
     const focused = document.activeElement?.closest?.('.stop-row')?.dataset.stop;
-    map.innerHTML = `<div class="label-row">${lanes}</div>${carsAfter(-1)}` + G_LINE_STOPS_SIMPLE.map((info, stop) => {
+    map.innerHTML = `<div class="label-row">${lanes}</div>` + G_LINE_STOPS_SIMPLE.map((info, stop) => {
+        const here = vehicles.filter(v => v.spot.near === stop);
+        const west = here.filter(v => v.direction === 'Westbound');
+        const east = here.filter(v => v.direction === 'Eastbound');
         const transfer = info.transferLines?.[0][0];
         const big = transfer || info.isTerminal;
         const none = (direction) => servesStop(stop, direction) ? '' : ' none';
         return `
-            <div class="stop-row${big ? ' big' : ''}${stop === chosenStop ? ' mine' : ''}" data-stop="${stop}"><i class="lane west${none('Westbound')}"></i><i class="lane east${none('Eastbound')}"></i>
+            <div class="stop-row${big ? ' big' : ''}${stop === chosenStop ? ' mine' : ''}${west.length ? ' here-west' : ''}${east.length ? ' here-east' : ''}" data-stop="${stop}"><i class="lane west${none('Westbound')}"></i><i class="lane east${none('Eastbound')}"></i>
+                <span class="who west" style="--more:${Math.max(0, west.length - 1)}">${west.map(who).join('')}</span>
                 <button type="button" class="stop-name" aria-pressed="${stop === chosenStop}" onclick="setChosenStop(${stop}, this.closest('.stop-row'))">${plainStopName(stop)}${transfer ? `<b class="line-${transfer}">${transfer}</b>` : ''}</button>
-            </div>${carsAfter(stop)}`;
+                <span class="who east" style="--more:${Math.max(0, east.length - 1)}">${east.map(who).join('')}</span>
+                ${west.map(rider).join('')}${east.map(rider).join('')}
+            </div>`;
     }).join('');
     if (focused !== undefined) map.querySelector(`.stop-row[data-stop="${focused}"] .stop-name`)?.focus({ preventScroll: true });
 }

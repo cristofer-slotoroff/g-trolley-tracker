@@ -2,6 +2,17 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 11, the stop lights up and the bar matches the lanes (branch `new-first-screen`, not live, not on main)
+
+Cris on version 10: "looks a lot better, but id like a better way to visually distinguish it... like maybe make it a bit bigger than the line and have the pole not be white on yellow? also, no need to repeat the stop name at its current stop... can we highlight the stop thats already depicted there? right now its just a huge gap. also, in the header bar thing on scroll, the EB is already over the actual eastbound side... can we put the WB over the westbound side? and then have the my stop in the middle?"
+
+- A car no longer takes a row of its own. It rides its lane beside the stop it is at or nearest, a little above or below when it is between two, and that stop's row lights up gold (westbound) or green (eastbound). The number sits by the car. The stop name shows once.
+- The trolley is 74 px, over twice the lane's width, with a dark edge on gold and a white edge on green. `trolley-front-dark-pole.png` is his trolley with a dark pole, for yellow (also in the docked band).
+- Small words only for what the picture cannot say: Waiting (first stop of its trip), Seen 7:37 PM (position over three minutes old), Last Stop or To ... (short trip).
+- The bar reads WB, My Stop, EB, over the lanes. "Next" is said once: "Next at My Stop", or "Next Bus at My Stop".
+- Picture, from the simulator: `docs/new-look-draft/first-screen-draft-11.png`.
+- Checked: two cars at one stop, both directions at one stop, waiting, short trip and old position (made-up feed) at 320 and 402 px; live buses; alerts and Directions checks again; iPhone 17 Pro simulator.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 10, the front-facing trolley on the line (branch `new-first-screen`, not live, not on main)
 
 Cris on version 9: "this is far, far better. awesome. Now, the actual trolleys in the big line depiction. can we actually use the front facing trolley logo in the top left that happens on scroll?"

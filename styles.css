@@ -2720,17 +2720,16 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .my-bar small { display: flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .my-bar small:empty { display: none; }
 .my-bar b { display: block; font-size: 1rem; font-weight: 800; line-height: 1.15; }
-.bar-stop { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 10px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.bar-stop { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .bar-stop b { font-size: 0.98rem; }
 .bar-stop svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--plate-red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.bar-next { flex: 0 0 auto; display: grid; grid-template-columns: auto 1fr 1fr; }
-.bar-next > span { align-self: center; padding: 0 7px 0 0; font-size: 0.8rem; font-weight: 700; line-height: 1.15; text-align: right; }
-.bar-next p { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 90px; padding: 5px 9px; font-variant-numeric: tabular-nums; }
-.bar-next .west { background: var(--west); color: var(--ink); }
-.bar-next .east { background: var(--east); color: #fff; text-align: right; }
-.bar-next .east small { justify-content: flex-end; }
+/* Each side sits over its own lane of the line below. */
+.bar-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 104px; padding: 5px 9px; font-variant-numeric: tabular-nums; }
+.bar-side.west { background: var(--west); color: var(--ink); }
+.bar-side.east { background: var(--east); color: #fff; text-align: right; }
+.bar-side.east small { justify-content: flex-end; }
 .bell { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.bar-next .bell { fill: currentColor; }
+.bar-side .bell { fill: currentColor; }
 /* Opens and closes by height, so it folds away instead of vanishing. */
 .my-panel { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.25s ease, visibility 0.25s; }
 .my-panel.open { grid-template-rows: 1fr; visibility: visible; }
@@ -2761,14 +2760,14 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .way.east { background: var(--east); color: #fff; text-align: right; }
 .way b { font-size: 1.05rem; font-weight: 800; }
 .way span { font-size: 0.85rem; font-weight: 600; }
-.map-heads { padding: 9px 9px 0; }
+.map-heads { padding: 9px 14px 0; }
 .map-heads .west { border-radius: 10px 0 0 0; }
 .map-heads .east { border-radius: 0 10px 0 0; }
 
 /* A lane down each edge: gold runs up, green runs down. A white dot is a stop. */
-.line-map { --lane: 30px; padding: 0 9px 12px; }
-.label-row, .stop-row, .car-row { position: relative; display: grid; align-items: center; }
-.stop-row { min-height: 31px; padding: 0 var(--lane); justify-items: center; }
+.line-map { --lane: 30px; padding: 0 14px 12px; }
+.label-row, .stop-row { position: relative; display: grid; align-items: center; }
+.stop-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); min-height: 31px; padding: 0 var(--lane); justify-items: center; }
 .stop-row.big { min-height: 42px; }
 .label-row { height: 10px; }
 .lane { position: absolute; top: 0; bottom: 0; width: var(--lane); }
@@ -2792,14 +2791,28 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .stop-row.mine { min-height: 42px; }
 .stop-row.mine .stop-name { font-size: 1rem; font-weight: 800; background: var(--plate-red); border-color: var(--plate-red); color: #fff; }
 
-.car-row { display: flex; align-items: center; min-height: 66px; padding: 0 calc(var(--lane) + 17px); line-height: 1.2; }
-.car-row.east { justify-content: flex-end; text-align: right; }
-/* The cream edge keeps the green trolley clear of the green lane. */
-.car-row img { position: absolute; z-index: 1; top: 5px; height: 56px; width: auto; filter: drop-shadow(1.5px 0 0 var(--paper)) drop-shadow(-1.5px 0 0 var(--paper)) drop-shadow(0 1.5px 0 var(--paper)) drop-shadow(0 -1.5px 0 var(--paper)); }
-.car-row.west img { left: calc(var(--lane) / 2); transform: translateX(-50%); }
-.car-row.east img { right: calc(var(--lane) / 2); transform: translateX(50%); }
-.car-row b { display: block; font-size: 1.05rem; font-weight: 800; white-space: nowrap; }
-.car-row p span { display: block; font-size: 0.88rem; font-weight: 600; }
+/* The stop a car is at lights up, in the color of the car's lane. */
+/* The name stays centered, and moves over only when a number needs the room. */
+.stop-row:is(.here-west, .here-east) { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); min-height: 44px; }
+.stop-row:is(.here-west, .here-east)::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: calc(var(--lane) - 1px); right: calc(var(--lane) - 1px); }
+.stop-row.here-west::before { right: calc(var(--lane) + 12px); border-radius: 0 9px 9px 0; background: var(--west); }
+.stop-row.here-east::before { left: calc(var(--lane) + 12px); border-radius: 9px 0 0 9px; background: var(--east); }
+.stop-row.here-west.here-east::before { left: calc(var(--lane) - 1px); right: calc(var(--lane) - 1px); border-radius: 0; background: linear-gradient(90deg, var(--west) 50%, var(--east) 0); }
+.stop-row:is(.here-west, .here-east) :is(.who, .stop-name) { position: relative; }
+.stop-row:is(.here-west, .here-east) .stop-name { font-size: 1.05rem; font-weight: 800; }
+.stop-row:is(.here-west, .here-east) .stop-name::after { inset: -8px -120px; }
+.stop-row.here-east:not(.big, .mine) .stop-name { color: #fff; }
+.stop-row.here-west.here-east:not(.big, .mine) .stop-name { background: #fff; color: var(--ink); }
+.who { line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.who.west { justify-self: start; padding-left: calc(21px + var(--more) * 40px); }
+.who.east { justify-self: end; padding-right: calc(21px + var(--more) * 40px); color: #fff; text-align: right; }
+.stop-row.here-west.here-east .who b { font-size: 0.86rem; }
+.who b { display: block; font-size: 0.95rem; font-weight: 800; }
+.who small { display: block; font-size: 0.72rem; font-weight: 700; }
+/* Bigger than its lane, with an edge that stands clear: dark on gold, white on green. */
+.rider { --edge: var(--ink); position: absolute; z-index: 2; top: calc(50% - 46px + var(--off)); height: 74px; width: auto; pointer-events: none; filter: drop-shadow(1.2px 0 0 var(--edge)) drop-shadow(-1.2px 0 0 var(--edge)) drop-shadow(0 1.2px 0 var(--edge)) drop-shadow(0 -1.2px 0 var(--edge)); }
+.rider.west { left: calc(var(--lane) / 2 + var(--k) * 40px); transform: translateX(-50%); }
+.rider.east { --edge: #fff; right: calc(var(--lane) / 2 + var(--k) * 40px); transform: translateX(50%); }
 
 /* One question, four answers. */
 .alert-ask { margin: 0 9px 9px; padding: 11px 12px 12px; border-radius: 10px; text-align: center; font-weight: 800; }
@@ -2827,9 +2840,14 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
     .way { padding: 8px 9px; }
     .way b { font-size: 0.95rem; }
     .way span { font-size: 0.78rem; }
-    .bar-next { grid-template-columns: 1fr 1fr; }
-    .bar-next > span { display: none; }
-    .bar-next p { min-width: 74px; padding: 5px 6px; }
+    .bar-side { width: 84px; padding: 5px 7px; }
+    .rider { height: 64px; top: calc(50% - 40px + var(--off)); }
+    .who.west { padding-left: calc(17px + var(--more) * 40px); }
+    .who.east { padding-right: calc(17px + var(--more) * 40px); }
+    .who b, .stop-row.here-west.here-east .who b { font-size: 0.72rem; }
+    .who small { font-size: 0.62rem; }
+    .stop-row:is(.here-west, .here-east) .stop-name { font-size: 0.86rem; padding: 0 4px; }
+    .stop-row:is(.here-west, .here-east) .stop-name b { margin-left: 3px; padding: 1px 4px; }
     .my-bar b { font-size: 0.88rem; }
     .my-bar small { font-size: 0.64rem; }
     .alert-ways button { font-size: 0.85rem; }
