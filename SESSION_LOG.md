@@ -2,6 +2,15 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (night, laptop): THE NEW WEBSITE IS PUBLISHED
+
+Cris, asked "Want me to publish the new website now?": "Yes, publish it".
+
+- All four screens, the new arrival times, Directions on real stations and live cars, the honest trip count, and the alert and widget fixes go live together. `new-first-screen` is now `main`.
+- The way back: publish `cc62c42` again, the site as it was before tonight. The database changes have their own way back, `supabase/undo-trip-count-2026-12-23.sql`.
+- The iPhone app is unchanged until its own update. Its alerts come from this server, so they use the new stop rules from now on.
+- Still to do: watch the first trolleys of the morning on the live site (the new screens have only seen a replay). Regenerate `septa_lines.js` on a weekday morning for the Chester Av line's far stops. Then the iPhone update: new App Store profiles are needed, and his app blurb still says 'Tap "See Trolley Analytics"' though that is now the Analytics tab (his words; ask him).
+
 ## 2026-12-23 (night, laptop): DRAFT Fellow Trackers, version 1: all four screens drawn (branch `new-first-screen`, not live, not on main)
 
 Cris on Analytics version 2: "Yes, last screen". Analytics is approved.
@@ -14,7 +23,7 @@ Cris on Analytics version 2: "Yes, last screen". Analytics is approved.
 - Checked: sharing with and without a share sheet, crowds from 1 to 250,000 trackers, numbers down, 320, 402 and 1200 px, About, Privacy, Support and 404, and every earlier check on the other three screens.
 - Picture: `docs/new-look-draft/fellow-trackers-draft-1.png`.
 
-Next, only on Cris's word: publish the website (see "Still to do"), then one iPhone update.
+Next, only on Cris's word: one iPhone update.
 
 ## 2026-12-23 (evening, laptop): DRAFT Analytics, version 2, and an honest trip count (branch `new-first-screen`, not live, not on main)
 
