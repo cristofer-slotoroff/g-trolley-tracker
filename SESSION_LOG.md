@@ -2,6 +2,14 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 10, the front-facing trolley on the line (branch `new-first-screen`, not live, not on main)
+
+Cris on version 9: "this is far, far better. awesome. Now, the actual trolleys in the big line depiction. can we actually use the front facing trolley logo in the top left that happens on scroll?"
+
+- Every trolley on the line is now his front-facing one, riding its own lane, with a cream edge so it stands clear of the green lane. Buses use the front-facing plain bus. The arrow, number and place sit beside it.
+- The side-view pictures are deleted (`trolley-east.png`, `trolley-west.png`, `bus-east.svg`; in git at `2866671`). The Analytics roster still uses the old side view.
+- Picture, from the simulator: `docs/new-look-draft/first-screen-draft-10.png`. Checked: trolleys and live buses, 320 and 402 px, iPhone 17 Pro simulator.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 9, one bar and a header that docks (branch `new-first-screen`, not live, not on main)
 
 Cris on version 8: "can we move the philly trolleys box to the top above my alerts? Also, once you have chosen an alert, it should flatten or hide away more cleanly... i think this is just a poor use of screen real estate. Is there some way that we can have one small horizontal bar just below the big header", then "you only need to say Next: once", "can the perpendicular left-to-right wire fade into the distance and every now and then it hits another one, like an actual trolley", and "as i scroll down, the Philly Trolleys goes into that yellow space smoothly and sticks above the horizontal bar".

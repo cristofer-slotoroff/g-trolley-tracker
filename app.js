@@ -5592,10 +5592,7 @@ function plainStopName(index) {
 }
 
 // Cris's own trolley, and a plain bus. No transit agency logo or paint scheme ships on any screen.
-const VEHICLE_ART = {
-    pcc: { hero: 'Graphics/trolley-front.png', Westbound: 'Graphics/trolley-west.png', Eastbound: 'Graphics/trolley-east.png' },
-    bus: { hero: 'Graphics/bus-front.svg', Westbound: 'Graphics/bus-east.svg', Eastbound: 'Graphics/bus-east.svg' } // styles.css turns the westbound bus around
-};
+const VEHICLE_ART = { pcc: 'Graphics/trolley-front.png', bus: 'Graphics/bus-front.svg' };
 
 // Trolleys, plus buses when the box is checked. Buses alone when no trolley is out.
 function vehiclesOnScreen() {
@@ -5632,7 +5629,7 @@ function renderHero(pccCount) {
     document.getElementById('mini-count').textContent = feedState.kind === 'none' ? '' : pccCount;
     const art = document.getElementById('hero-art');
     document.getElementById('hero')?.classList.toggle('rolling', feedState.kind === 'live' && pccCount > 0);
-    const src = VEHICLE_ART[feedState.kind !== 'none' && pccCount === 0 && trolleyData.length > 0 ? 'bus' : 'pcc'].hero;
+    const src = VEHICLE_ART[feedState.kind !== 'none' && pccCount === 0 && trolleyData.length > 0 ? 'bus' : 'pcc'];
     if (art && art.getAttribute('src') !== src) art.src = src;
 }
 
@@ -5897,13 +5894,13 @@ function drawMyBar() {
 // Westbound runs up the gold side, eastbound runs down the green side.
 function drawEveryStop(map, vehicles) {
     const lanes = '<i class="lane west"></i><i class="lane east"></i>';
-    // Each trolley stands on a short piece of its own direction's track.
+    // Each trolley rides its own direction's lane.
     const car = (vehicle) => {
         const west = vehicle.direction === 'Westbound';
         const short = vehicle.endsAt !== (west ? 0 : G_LINE_STOPS_SIMPLE.length - 1);
         return `
             <div class="car-row ${west ? 'west' : 'east'}">${lanes}
-                <span class="car-art"><img class="${vehicle.isPCC ? '' : 'bus'}" src="${VEHICLE_ART[vehicle.isPCC ? 'pcc' : 'bus'][vehicle.direction]}" alt="${vehicle.isPCC ? 'PCC Trolley' : 'Bus'}, ${vehicle.direction}"></span>
+                <img src="${VEHICLE_ART[vehicle.isPCC ? 'pcc' : 'bus']}" alt="${vehicle.isPCC ? 'PCC Trolley' : 'Bus'}, ${vehicle.direction}">
                 <p><b>${west ? '&#9650;' : '&#9660;'} ${carName(vehicle)}</b><span>${noWrap(placeText(vehicle))}</span>${short ? `<span>${noWrap(`To ${plainStopName(vehicle.endsAt)}`)}</span>` : ''}</p>
             </div>`;
     };

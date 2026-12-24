@@ -2792,15 +2792,12 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .stop-row.mine { min-height: 42px; }
 .stop-row.mine .stop-name { font-size: 1rem; font-weight: 800; background: var(--plate-red); border-color: var(--plate-red); color: #fff; }
 
-.car-row { display: flex; gap: 9px; padding: 3px var(--lane) 7px; line-height: 1.2; }
-.car-row.east { flex-direction: row-reverse; text-align: right; }
-.car-art { flex: none; }
-.car-art::after { content: ""; display: block; height: 6px; }
-.car-row.west .car-art::after { background: var(--west); }
-.car-row.east .car-art::after { background: var(--east); }
-.car-art img { display: block; width: 92px; height: 39.5px; }
-.car-art img.bus { width: 80px; height: 30.7px; margin: 6px 6px 0; }
-.car-row.west .car-art img.bus { transform: scaleX(-1); }
+.car-row { display: flex; align-items: center; min-height: 66px; padding: 0 calc(var(--lane) + 17px); line-height: 1.2; }
+.car-row.east { justify-content: flex-end; text-align: right; }
+/* The cream edge keeps the green trolley clear of the green lane. */
+.car-row img { position: absolute; z-index: 1; top: 5px; height: 56px; width: auto; filter: drop-shadow(1.5px 0 0 var(--paper)) drop-shadow(-1.5px 0 0 var(--paper)) drop-shadow(0 1.5px 0 var(--paper)) drop-shadow(0 -1.5px 0 var(--paper)); }
+.car-row.west img { left: calc(var(--lane) / 2); transform: translateX(-50%); }
+.car-row.east img { right: calc(var(--lane) / 2); transform: translateX(50%); }
 .car-row b { display: block; font-size: 1.05rem; font-weight: 800; white-space: nowrap; }
 .car-row p span { display: block; font-size: 0.88rem; font-weight: 600; }
 
@@ -2836,7 +2833,6 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
     .my-bar b { font-size: 0.88rem; }
     .my-bar small { font-size: 0.64rem; }
     .alert-ways button { font-size: 0.85rem; }
-    .car-art img { width: 78px; height: 33.5px; }
 }
 .map-others { padding: 8px 16px; font-size: 0.85rem; font-weight: 600; text-align: center; }
 .map-card .show-buses-label { margin: 0; padding: 10px 14px 2px; color: var(--ink); font-size: 0.95rem; font-weight: 600; }
