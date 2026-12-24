@@ -2,6 +2,14 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-24 (morning, laptop): DRAFT logo with the wire and the rails the right way (not on the website yet, not at Apple)
+
+Cris: "when i designed the logo, I made the catenary wire facing the wrong way... your current version = correct. can we make the actual app logo that?" Then: "also, can you fix the rails on it?"
+
+- The wire comes from behind the trolley, rests on the pole and passes overhead, and the rails spread toward the viewer, on the same far point as the top of the app. The pole is dark, as in the app. His trolley is untouched, pixel for pixel.
+- `scripts/make-logo.py` draws all ten files from his originals, kept in `docs/logo/`: app icon, opening screen, website icons, About and Support pages.
+- The store picture of the home screen is retaken with the new logo. Before and after: `docs/new-look-draft/logo-draft-1.png`.
+
 ## 2026-12-24 (morning, laptop): the widgets are approved, and their feed is on the website
 
 Cris on the widgets: "yes, these look great."
