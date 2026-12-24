@@ -31,7 +31,7 @@ What you get:
 - Directions to the nearest pickup point from any Metro or Regional Rail station, with live train and trolley times
 - Trolley alerts, your way: one notification a day when the first PCC car appears, or one for every car that starts running
 - Stop alerts: save your G Line stop and direction, and get a notification when a PCC car is a few stops away
-- Home screen and lock screen widgets showing how many PCC cars are out and which ones
+- Home screen and lock screen widgets showing how many PCC cars are out and when the next one reaches your stop
 - Share the app with a friend straight from the footer
 - Service analytics: typical hours, busiest days, the car roster, and the record books
 - Works underground: the app remembers the last positions and analytics it saw and shows them, labeled with their time, until you are back online
@@ -39,6 +39,17 @@ What you get:
 Pay once and keep it. No subscriptions, no ads, no accounts, no tracking.
 
 Philly Trolleys is an independent project made in Philadelphia. It is not affiliated with SEPTA. Vehicle positions and schedules come from SEPTA's public data feeds.
+```
+
+## What's New, version 1.1 (drafted 2026-12-24, waits on Cris)
+
+```
+A new look, start to finish.
+See every stop on the G Line and where each trolley is right now.
+Pick your stop and see the next trolley each way.
+Arrival times are closer to the real thing.
+Directions are simpler, step by step.
+New widgets count down to the next trolley at your stop.
 ```
 
 ## Keywords (100 max, comma separated, no spaces after commas)
@@ -79,18 +90,19 @@ Tested on iPhone 15 Pro (iOS 26.6) and iPhone 17 Pro and Pro Max Simulators (iOS
 
 Required: iPhone 6.9 inch (1320 by 2868), at least three, up to ten. Apple scales these for smaller phones.
 
-Captured 2026-08-16 on the iPhone 17 Pro Max Simulator with three PCC cars running: see `docs/store-screenshots/` (1320 by 2868, upload in numbered order). Retake any of them the same way if the app changes:
+Captured 2026-12-24 on the iPhone 17 Pro Max Simulator, new look, with four trolleys placed on the line for the picture: see `docs/store-screenshots/` (1320 by 2868, upload in numbered order).
 
-1. Home with PCC trolleys running (the hero shot)
-2. Route options from a Metro station
-3. Trolley Alerts card with the toggle on
-4. Analytics: typical hours and today's trolleys
-5. Analytics: roster and service history
-6. Home screen with the widget (medium) showing cars out
+1. Running Now: the count, My Stop and the line
+2. Directions from 15th St/City Hall
+3. Home screen with the wide widget
+4. My Stop and My Alerts
+5. Analytics: hours and today
+6. Analytics: service history
+7. Analytics: roster
 
 Command to capture: `xcrun simctl io <udid> screenshot shot.png` on the 17 Pro Max simulator, which produces 1320 by 2868 directly.
 
 ## Version and build
 
-- Version 1.0, build 1. Bump the build number for every upload; bump the version for every public release.
+- On sale: version 1.0, build 4. Next: version 1.1, build 5. Bump the build number for every upload; bump the version for every public release.
 - Release: manual release after approval, so the launch day can be chosen.
