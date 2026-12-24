@@ -5874,6 +5874,7 @@ function drawMyBar() {
     if (!sides.Westbound) return;
     const picked = localStorage.getItem(CHOSEN_STOP_KEY) !== null || myStopOpen;
     document.getElementById('bar-name').textContent = picked ? plainStopName(chosenStop) : 'Choose My Stop';
+    document.getElementById('bar-tag').classList.toggle('long', picked && plainStopName(chosenStop).length > 14);
     const vehicles = lineView?.counted;
     const answer = !!vehicles && picked;
     // "Next" is said once, for both sides.

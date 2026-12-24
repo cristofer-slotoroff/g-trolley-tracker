@@ -2720,9 +2720,12 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .my-bar small { display: flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .my-bar small:empty { display: none; }
 .my-bar b { display: block; font-size: 1rem; font-weight: 800; line-height: 1.15; }
-.bar-stop { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.bar-stop b { font-size: 0.98rem; }
-.bar-stop svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--plate-red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* My stop wears the same maroon tag here, in the picker and on the line, centered over the stop names. */
+.bar-stop { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px 4px 6px; border: 0; background: none; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+.bar-tag { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 3px 9px 3px 11px; border-radius: 7px; background: var(--plate-red); color: #fff; white-space: nowrap; }
+.bar-tag svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.my-bar .bar-tag.long { gap: 5px; padding: 4px 7px; }
+.my-bar .bar-tag.long b { font-size: 0.78rem; }
 /* Each side sits over its own lane of the line below. */
 .bar-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 104px; padding: 5px 9px; font-variant-numeric: tabular-nums; }
 .bar-side.west { background: var(--west); color: var(--ink); }
@@ -2841,6 +2844,10 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
     .way b { font-size: 0.95rem; }
     .way span { font-size: 0.78rem; }
     .bar-side { width: 84px; padding: 5px 7px; }
+    .bar-tag { gap: 5px; padding: 3px 7px; }
+    .my-bar .bar-tag.long { padding: 4px; }
+    .my-bar .bar-tag.long b { font-size: 0.66rem; }
+    .bar-tag.long svg { display: none; }
     .rider { height: 64px; top: calc(50% - 40px + var(--off)); }
     .who.west { padding-left: calc(17px + var(--more) * 40px); }
     .who.east { padding-right: calc(17px + var(--more) * 40px); }

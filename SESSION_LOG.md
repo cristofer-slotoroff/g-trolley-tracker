@@ -2,6 +2,13 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 12, the middle of the bar (branch `new-first-screen`, not live, not on main)
+
+Cris on version 11: "can you fix the formatting in the central my stop box? it looks iffy in what is otherwise really good looking and well organized".
+
+- "Next at My Stop" sits centered over the stop's name, and both sit centered over the stop names in the line. The stop wears the maroon tag it has in the picker and on the line, with the pencil inside. A new visitor sees one tag, "Choose My Stop".
+- Picture, from the simulator: `docs/new-look-draft/first-screen-draft-12.png`. Checked at 320, 402 and 600 px with short, long and one-direction stops, live buses, and on the iPhone 17 Pro simulator.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 11, the stop lights up and the bar matches the lanes (branch `new-first-screen`, not live, not on main)
 
 Cris on version 10: "looks a lot better, but id like a better way to visually distinguish it... like maybe make it a bit bigger than the line and have the pole not be white on yellow? also, no need to repeat the stop name at its current stop... can we highlight the stop thats already depicted there? right now its just a huge gap. also, in the header bar thing on scroll, the EB is already over the actual eastbound side... can we put the WB over the westbound side? and then have the my stop in the middle?"
