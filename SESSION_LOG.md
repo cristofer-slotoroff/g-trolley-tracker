@@ -2,7 +2,16 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
-## 2026-12-24 (morning, laptop): DRAFT widgets, version 1 (branch `new-first-screen`; not on the website, not at Apple)
+## 2026-12-24 (morning, laptop): the widgets are approved, and their feed is on the website
+
+Cris on the widgets: "yes, these look great."
+
+- Published: the new `widget-status` (the 1.0 app reads the same fields as before) and the cleaned trolley pictures.
+- His app blurb now says 'Tap "Analytics"', the tab's real name. It said 'Tap "See Trolley Analytics"', a button that is gone. He was shown the change first.
+- He asked about the two flaws from the morning check (a number touching the station's name, the pole over "Westmoreland"). Both were already fixed; checked again on the live page.
+- Next: new store pictures and version 1.1 to Apple.
+
+## 2026-12-24 (morning, laptop): the new widgets, version 1
 
 Cris: "I'd like to fix the look and function of the widgets too before we publish."
 
