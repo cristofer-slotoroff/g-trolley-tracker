@@ -55,7 +55,7 @@
     </section>
 
     <!-- The street. It sticks to the top on the way down, and the app's name slides up into it from the tile below. -->
-    <div class="hero-band" id="hero-band" data-tab="now">
+    <div class="hero-band" id="hero-band" data-tab="now ride">
         <div class="band-inner">
             <!-- 0,0 is the same far point as in the picture above, 28 pixels over this band. -->
             <svg class="band-rails" viewBox="-100 28 200 54" width="200" height="54" aria-hidden="true"><g class="rails"><polygon points="-23.9,26.0 -21.3,26.0 -78.6,96.0 -88.2,96.0"/><polygon points="21.3,26.0 23.9,26.0 88.2,96.0 78.6,96.0"/></g><g class="glint g0"><rect x="-74" y="82" width="5" height="7"/><rect x="69" y="82" width="5" height="7"/></g><g class="glint g1"><rect x="-62" y="69" width="4" height="6"/><rect x="58" y="69" width="4" height="6"/></g><g class="glint g2"><rect x="-52" y="58" width="4" height="5"/><rect x="49" y="58" width="4" height="5"/></g><g class="glint g3"><rect x="-43" y="48" width="3" height="4"/><rect x="40" y="48" width="3" height="4"/></g><g class="glint g4"><rect x="-36" y="40" width="2" height="4"/><rect x="34" y="40" width="2" height="4"/></g><g class="glint g5"><rect x="-30" y="33" width="2" height="3"/><rect x="28" y="33" width="2" height="3"/></g></svg>
@@ -116,7 +116,7 @@
         </section>
         </div>
 
-        <section class="now-card message-card" id="now-message" data-tab="now" hidden></section>
+        <section class="now-card message-card" id="now-message" data-tab="now ride" hidden></section>
 
         <!-- Website only. Appears once the iPhone app is live on the App Store (checked in app.js). -->
         <a class="now-card app-promo web-only" id="app-promo" href="https://apps.apple.com/app/id6802036569" target="_blank" rel="noopener" hidden>
@@ -253,28 +253,17 @@
             <p class="alert-status" id="fellow-share-status"></p>
         </section>
 
-        <section class="card" id="station-section" data-tab="ride">
-            <h2 class="section-title">Direct Me to a PCC Trolley</h2>
-            <div class="station-selector">
-                <div class="mode-selector">
-                    <button class="mode-btn metro active" onclick="setMode('metro')">Metro Lines</button>
-                    <button class="mode-btn regional" onclick="setMode('regional')">Regional Rail Lines</button>
-                </div>
-                <div class="line-selector" id="line-selector">
-                    <!-- Line buttons populated by JS -->
-                </div>
-                <div class="stop-selector">
-                    <select id="station-select" onchange="changeStation()">
-                        <!-- Options populated by JS -->
-                    </select>
-                </div>
-            </div>
+        <section class="now-card ride-from" data-tab="ride">
+            <h2 class="tile-head">Direct Me to a PCC Trolley</h2>
+            <label><span>Line</span><select id="ride-line"></select></label>
+            <label><span>Station</span><select id="ride-station"></select></label>
         </section>
 
-        <!-- Route Options -->
-        <section class="card" id="connections-section" data-tab="ride" style="display: none;">
-            <h2 id="connections-title" class="section-title">Route Options</h2>
-            <div id="connections-list" class="connections-list"></div>
+        <!-- One row for each trolley that can be caught from there, with the way to it above. -->
+        <section class="now-card ride-card" id="ride-card" data-tab="ride" hidden>
+            <h2 class="tile-head" id="ride-title"></h2>
+            <p class="ride-note" id="ride-note" hidden></p>
+            <ul id="ride-list" class="ride-list" aria-live="polite"></ul>
         </section>
 
         <footer>
@@ -298,7 +287,8 @@
         <button type="button" class="site-tab web-only" data-tab="fellow" role="tab" onclick="showTab('fellow')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/></svg>Fellow Trackers</button>
     </nav>
 
-    <script src="t_line_gtfs_data.js"></script>
+    <script src="septa_lines.js"></script>
     <script src="app.js"></script>
+    <script src="directions.js"></script>
 </body>
 </html>

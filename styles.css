@@ -2872,3 +2872,82 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .site-tab svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .site-tab.active, body.native .site-tab.native-only.active { color: var(--band); }
 .site-tab.native-only { display: none; }
+
+/* ---------- Directions (2026-12-23) ----------
+   Where you are, then one gold or green row for each trolley you can catch, with the way to it above. */
+body[data-screen="ride"] header { display: none; }
+body[data-screen="ride"] .safe-top { background: var(--band); }
+body[data-screen="ride"] .band-rails { display: none; }
+body[data-screen="ride"] .container { padding: 12px; display: flex; flex-direction: column; }
+body[data-screen="ride"] .ride-from { order: -1; }
+body[data-screen="ride"] .app-promo { order: 1; }   /* the answer comes before the ad */
+body[data-screen="ride"] footer { order: 2; }
+
+.ride-from label { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px; padding: 9px 12px 0; font-weight: 700; }
+.ride-from label:last-child { padding-bottom: 12px; }
+.ride-from span { color: var(--ink-2); font-size: 0.92rem; }
+.my-card select, .ride-from select { text-overflow: ellipsis; }
+.ride-from select {
+    min-height: 44px; width: 100%; padding: 6px 34px 6px 12px; font: inherit; font-size: 1.05rem; font-weight: 800; color: var(--plate-red);
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a1f2b' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center / 12px;
+    border: 1.5px solid var(--ink); border-radius: 9px; -webkit-appearance: none; appearance: none;
+}
+
+.ride-note { margin: 0; padding: 11px 14px 0; line-height: 1.4; text-align: center; text-wrap: balance; }
+.ride-list, .ride-steps ol { list-style: none; margin: 0; padding: 0; }
+.ride-list { padding: 10px; display: grid; gap: 10px; --time: 78px; --track: 56px; }
+.ride-list:empty { display: none; }
+.ride-note:has(+ .ride-list:empty) { padding-bottom: 13px; }
+.ride-list time { font-variant-numeric: tabular-nums; font-weight: 800; white-space: nowrap; text-align: right; }
+
+/* The trolley, riding out of its lane. Gold is westbound, green is eastbound. */
+.ride-car { position: relative; display: grid; grid-template-columns: var(--time) var(--track) minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; width: 100%; min-height: 72px; margin: 0; padding: 6px 12px 6px 4px; border: 0; border-radius: 12px; font: inherit; text-align: left; }
+button.ride-car { cursor: pointer; }
+.ride-car:has(.ride-turn) > :is(time, img, svg) { grid-row: span 2; }
+.ride-car .ride-turn { grid-area: 2 / 3 / 3 / 5; }
+.ride-car.west { background: var(--west); color: var(--ink); }
+.ride-car.east { background: var(--east); color: #fff; }
+.ride-car.none { background: #fff; color: var(--ink); min-height: 60px; }
+.ride-car.none > i { justify-self: center; width: 22px; height: 22px; border: 4px solid var(--ink); border-radius: 50%; background: var(--west); }
+.ride-car time { font-size: 1.02rem; }
+.ride-car img { justify-self: center; height: 62px; width: auto; --edge: var(--ink); filter: drop-shadow(1px 0 0 var(--edge)) drop-shadow(-1px 0 0 var(--edge)) drop-shadow(0 1px 0 var(--edge)) drop-shadow(0 -1px 0 var(--edge)); }
+.ride-car.east img { --edge: #fff; }
+.ride-car b { display: block; font-size: 1.05rem; font-weight: 800; line-height: 1.2; text-wrap: balance; }
+.ride-car small { display: block; font-size: 0.82rem; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.ride-leave { font-size: 0.95rem; font-weight: 800; line-height: 1.2; text-align: right; font-variant-numeric: tabular-nums; }
+.ride-car > svg { width: 13px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.25s; }
+.ride-option.open .ride-car > svg { transform: scaleY(-1); }
+
+/* The way there. The lane between two times is the color of the line you ride, dotted where you walk. */
+.ride-steps { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.25s ease, visibility 0.25s; }
+.ride-option.open .ride-steps { grid-template-rows: 1fr; visibility: visible; }
+.ride-option.open .ride-leave { display: none; }
+.ride-steps > div { min-height: 0; overflow: hidden; }
+.ride-row { position: relative; display: grid; grid-template-columns: var(--time) var(--track) minmax(0, 1fr); gap: 0 8px; padding: 5px 8px 5px 4px; min-height: 54px; }
+.ride-row time { padding-top: 1px; font-size: 0.95rem; }
+.ride-row > i { position: relative; }
+.ride-row > i::before { content: ""; position: absolute; left: calc(50% - 6px); top: 9px; bottom: -14px; width: 12px; background: var(--lane-color, transparent); }
+.ride-row.off > i::before { width: 4px; left: calc(50% - 2px); background: repeating-linear-gradient(var(--ink) 0 4px, transparent 4px 10px); }
+.ride-row > i::after { content: ""; position: absolute; left: calc(50% - 8px); top: 2px; width: 16px; height: 16px; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 50%; background: #fff; }
+.ride-row p { margin: 0; line-height: 1.3; }
+.ride-row b { display: block; font-size: 1.02rem; font-weight: 800; }
+.ride-row span { display: block; font-size: 0.92rem; font-weight: 600; text-wrap: pretty; }
+.ride-row .tight { color: var(--plate-red); font-weight: 800; }
+.line-tag { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: var(--lane-color); color: #fff; font-style: normal; font-size: 0.8rem; font-weight: 800; line-height: 1.5; text-align: center; }
+.line-B { --lane-color: #b9460f; }
+.line-L { --lane-color: #0b5ca8; }
+.line-M { --lane-color: #6b2a80; }
+.line-D { --lane-color: #b31f55; }
+.line-T { --lane-color: #0a7a3c; }
+.line-RR { --lane-color: #3d4a52; }
+@media (prefers-reduced-motion: reduce) { .ride-steps, .ride-car > svg { transition: none; } }
+@media (max-width: 359px) {
+    .ride-list { --time: 68px; --track: 46px; padding: 8px; }
+    .ride-from label { grid-template-columns: 54px minmax(0, 1fr); }
+    .ride-from select { padding-right: 28px; font-size: 0.95rem; }
+    .ride-car { gap: 0 5px; padding-right: 8px; }
+    .ride-car time { font-size: 0.9rem; }
+    .ride-car img { height: 52px; }
+    .ride-car b { font-size: 0.95rem; }
+    .ride-car small, .ride-leave { font-size: 0.78rem; }
+}

@@ -2,6 +2,21 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT Directions, version 1 (branch `new-first-screen`, not live, not on main)
+
+Cris: "okay great. now, directions."
+
+- What was wrong, and still is on the live site and in the iPhone app: riders on some Regional Rail lines are told to get off at Wayne Junction and walk 12 minutes to Broad and Girard (it is miles away). The El stations are out of order and some are missing, stations of other lines sit on the Norristown line, T2 and T4 are swapped, and trains are assumed to leave this minute and then every 8 minutes.
+- New: `directions.js` (planner and screen) and `septa_lines.js` (every station on every line, with SEPTA's stop numbers and ride times, made by `scripts/sync-septa-lines.mjs`). Subway, El and trolley departures come from SEPTA's schedule at the stop. Regional Rail comes from its live train search, lateness included.
+- The screen: two dropdowns (line, station), then one gold or green row for each trolley that can be caught, soonest first, with the way there above it as a timeline. The first one is open. A tap opens another. It picks the latest train that leaves 4 minutes to spare, and says "Only N min to spare" when it is close.
+- Trolleys that have passed and will turn around are offered with a "~" and "After it turns around". From GPS, 60 days: headed to Westmoreland, 92% are back within 2 hours at any time of day. Headed to 63rd, 81% before 2 PM, then most go out of service, so those are left out after 2 PM. About 80% come within 10 minutes of the time shown, so 10 minutes to spare are required.
+- Too far out for any trolley out now: it shows the way to the G Line without naming a trolley. No trolleys out: buses. No signal or feed down: it says so.
+- The old planner is gone: `app.js` went from 7,216 to about 2,640 lines, and `t_line_gtfs_data.js` is deleted (in git at `6bbb039`).
+- Checked: a trip planned from every subway, El, trolley and G stop and about half of the Regional Rail stations (replayed trolleys and live buses). None leaves before the rider can reach it, skips the time to change, or misses its trolley. Every station had a way except Cynwyd's three and Newark, which had no trains at that hour. Also 320, 402 and 1200 px, tapping, station kept after a reload, no connection, first screen and alerts again, iPhone 17 Pro simulator.
+- Not checked: a weekday rush hour, and a real rider's walk times between platforms (they are estimates). The Chester Av line (T3) starts at Yeadon: no train ran in from Darby that evening, so its far stops are missing. Run `sync-septa-lines.mjs` on a weekday morning.
+- `docs/new-look-draft/check.js` now plans a trip from every station.
+- Picture, from the simulator, with trolleys replayed from the morning of 2026-12-22: `docs/new-look-draft/directions-draft-1.png`.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 13, arrival times rebuilt and white buses (branch `new-first-screen`, not live, not on main)
 
 Cris: "the purpose of this app is to be clear and accurate so all of this means nothing if this isn't bulletproof." On the buses: white with blue and orange-red trim, no logos. On the loop: "Don't the detours only apply to buses?" He was right.
