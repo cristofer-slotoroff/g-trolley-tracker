@@ -2,6 +2,16 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-24 (morning, laptop): version 1.1, build 5, is uploaded to TestFlight. NOT sent for review.
+
+Cris: "once thats done, lets get it to the app store".
+
+- In it: the four new screens, the new arrival times, the new widgets, the new logo, the fixed blurb line. The website runs the same code, except the logo files, which are still only on `new-first-screen`.
+- Two App Store signing profiles were made in his Apple account with `node native/make-profiles.mjs` (good until 2027-08-28). To pack: archive in Release, then `xcodebuild -exportArchive` with `native/ExportOptions.plist`, then `./native/upload.sh <export folder>`.
+- Apple's note on upload: from April 2027 on, updates must be built with Xcode 27.
+- Waits on Cris: his OK on the seven store pictures (`docs/store-screenshots/`) and the "What's New" text (`docs/APP-STORE-LISTING.md`). Then: make version 1.1 on the store page, fill it in, send it for review, and publish the logo on the website. Release after approval stays his press.
+- Not checked: the widgets and the stop picker on a real iPhone. TestFlight is for that.
+
 ## 2026-12-24 (morning, laptop): DRAFT logo with the wire and the rails the right way (not on the website yet, not at Apple)
 
 Cris: "when i designed the logo, I made the catenary wire facing the wrong way... your current version = correct. can we make the actual app logo that?" Then: "also, can you fix the rails on it?"
