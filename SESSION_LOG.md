@@ -2,6 +2,44 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-24 (10:15 AM, laptop): CLOSE OUT. Start here next time.
+
+Cris: "fantastic work on this."
+
+Done, December 23 and 24 (the entries below have the detail)
+
+- The website is new: Running Now, Directions, Analytics, Fellow Trackers.
+- Arrival times come from the tracker's own GPS history and were tested blind.
+- The trip count is honest, and the database was fixed to match.
+- The widgets were redrawn. They show the minutes at My Stop.
+- The logo has the wire and the rails the right way, in the app and on the website.
+- Version 1.1, build 5, went to Apple. Cris tried it on his own phone first.
+
+Where this falls in the plan
+
+- The plan was: approve the look, publish the website, then one iPhone update. All three are done except Apple's answer.
+
+Roadblocks
+
+- Half of all trips do not take the Frankford-Delaware detour. Only buses do. Cris caught that.
+- Directions version 1 stacked three choices under one set of steps and confused him. One choice, one box, each step starts with a verb.
+- The laptop slept through the 6:15 AM check, so no arrival time has been graded on live trolleys yet.
+- A picture that stands still reads as broken. The top trolley now always moves.
+
+New understandings
+
+- Opening the app never refreshed the widgets. In an app with scenes, iOS tells `SceneDelegate`, not `AppDelegate`.
+- A widget gets news every 15 minutes or so. It has to count down by itself from clock times.
+- The app and its widget can share the stop through the app's own keychain group, with nothing to switch on at Apple.
+- The whole App Store path now runs from this laptop: `native/make-profiles.mjs`, `native/ExportOptions.plist`, `native/upload.sh`, `native/store-page.mjs`.
+
+Pick up here
+
+1. See Apple's answer: `node native/store-page.mjs show 1.1`. Approved reads PENDING_DEVELOPER_RELEASE. It goes on sale only on Cris's word. If Apple asks something, the reviewers' notes are in `docs/app-review-notes.txt`.
+2. On a weekday morning with trolleys out: run `node scripts/check-live-site.cjs <folder> 8` with the laptop plugged in, to grade arrival times on live trolleys.
+3. The same morning: run `node scripts/sync-septa-lines.mjs`, since the T3 line's far eastbound stops from Yeadon to Darby are missing.
+4. Later, not urgent: the pixel "Trolley Operator" game for hours when only buses run.
+
 ## 2026-12-24 (morning, laptop): version 1.1 is WAITING FOR REVIEW at Apple, and the website has the new logo
 
 Cris, after trying build 5 on his phone: "Looks great. Send it. Once you have done so, I'd like to change the main site logo / web app logo on the G Trolley Tracker to the Philly Trolleys new logo."
