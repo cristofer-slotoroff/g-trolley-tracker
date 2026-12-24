@@ -2,6 +2,7 @@
 // Returns aggregated stats for the frontend dashboard
 
 import { createClient } from '@supabase/supabase-js';
+import { countTrips } from '../lib/trips.js';
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -60,7 +61,7 @@ export const handler = async (event) => {
         // Every query starts at once and is collected below: one after another took too long.
         const observationsQuery = supabase
             .from('pcc_observations')
-            .select('observed_at, vehicle_id, direction, next_stop_sequence')
+            .select('observed_at, vehicle_id, direction, lng, next_stop_sequence')
             .or('vehicle_type.eq.pcc,vehicle_type.is.null')
             // By id, not by time: same rows, but id has an index (9 ms against 1,066 ms over 544,000 rows).
             .order('id', { ascending: false })
@@ -260,35 +261,22 @@ function processObservations(observations, samples, dailySummaries, viewData = {
         // Track direction sequence for trip counting
         if (!dirSequenceByDate[dateKey]) dirSequenceByDate[dateKey] = {};
         if (!dirSequenceByDate[dateKey][obs.vehicle_id]) dirSequenceByDate[dateKey][obs.vehicle_id] = [];
-        dirSequenceByDate[dateKey][obs.vehicle_id].push({ direction: obs.direction, time: date });
+        dirSequenceByDate[dateKey][obs.vehicle_id].push({ direction: obs.direction, time: date, lng: obs.lng });
     }
 
     // ============================================================
     // Compute trips from direction sequences
-    // A "trip" = one continuous run in one direction by one vehicle.
-    // Direction change or >30 min gap = new trip.
+    // The rule is in lib/trips.js.
     // ============================================================
     function countTripsForDate(dateKey) {
-        const sequences = dirSequenceByDate[dateKey];
-        if (!sequences) return { ebTrips: 0, wbTrips: 0, totalTrips: 0 };
-
-        let ebTrips = 0, wbTrips = 0;
-        for (const vehicleObs of Object.values(sequences)) {
-            vehicleObs.sort((a, b) => a.time - b.time);
-            let lastDir = null;
-            let lastTime = null;
-            for (const entry of vehicleObs) {
-                const gap = lastTime ? (entry.time - lastTime) / (1000 * 60) : 0;
-                // New trip if direction changed OR gap > 30 min (vehicle went to barn)
-                if (entry.direction !== lastDir || gap > 30) {
-                    if (entry.direction === 'Eastbound') ebTrips++;
-                    else if (entry.direction === 'Westbound') wbTrips++;
-                    lastDir = entry.direction;
-                }
-                lastTime = entry.time;
-            }
+        const total = { ebTrips: 0, wbTrips: 0, totalTrips: 0 };
+        for (const readings of Object.values(dirSequenceByDate[dateKey] || {})) {
+            const { ebTrips, wbTrips, trips } = countTrips(readings);
+            total.ebTrips += ebTrips;
+            total.wbTrips += wbTrips;
+            total.totalTrips += trips;
         }
-        return { ebTrips, wbTrips, totalTrips: ebTrips + wbTrips };
+        return total;
     }
 
     // Estimate trips from observation counts (for historical daily summaries
@@ -645,6 +633,7 @@ function processObservations(observations, samples, dailySummaries, viewData = {
     if (vehicleAllTime && viewData.dailyTrips && viewData.dailyTrips.length > 0) {
         const byTrips = [...vehicleAllTime].sort((a, b) => b.totalTrips - a.totalTrips);
         const byNewest = [...vehicleAllTime].sort((a, b) => b.firstSeen.localeCompare(a.firstSeen));
+        // Days are in order, so when two tie, the first to set the record keeps it.
         const biggestDay = [...viewData.dailyTrips].sort((a, b) => b.total_trips - a.total_trips)[0];
         const mostVehiclesDay = [...viewData.dailyTrips].sort((a, b) => b.vehicle_count - a.vehicle_count)[0];
         allTimeRecords = {

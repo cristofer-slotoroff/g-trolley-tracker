@@ -6,31 +6,65 @@
 
 -- ============================================================
 -- View 1: vehicle_alltime_stats — per-vehicle all-time stats.
--- A "trip" = one continuous run in one direction by one vehicle on one day.
--- New trip when direction changes or gap > 30 min (matches the JS logic in
--- pcc-stats.js countTripsForDate).
+-- A "trip" = one run in one direction by one vehicle on one day: seen at least
+-- twice in a row, moved at least 0.01 degrees of longitude (half a mile), after a
+-- change of direction or more than 30 minutes unseen. Moments when SEPTA lists the
+-- car under both directions keep the clock going and count for neither.
+-- netlify/lib/trips.js counts today and any single day by the same rule: change
+-- both or neither. (2026-12-23. The old rule ordered tied rows at random, so the
+-- total changed on every request and ran about 18% high.)
 -- ============================================================
 CREATE OR REPLACE VIEW public.vehicle_alltime_stats
 WITH (security_invoker = true) AS
 WITH pcc_obs AS (
     SELECT vehicle_id, direction, observed_at,
-           (observed_at AT TIME ZONE 'America/New_York')::date AS obs_date
+           (observed_at AT TIME ZONE 'America/New_York')::date AS obs_date,
+           NULLIF(lng::float8, 0) AS lng
     FROM public.pcc_observations
     WHERE vehicle_type = 'pcc' OR vehicle_type IS NULL
 ),
-seq AS (
-    SELECT vehicle_id, direction, observed_at, obs_date,
-           LAG(direction)   OVER w AS prev_dir,
-           LAG(observed_at) OVER w AS prev_time
+readings AS (
+    SELECT vehicle_id, obs_date, observed_at, MIN(lng) AS lng,
+           CASE WHEN MIN(direction) = MAX(direction)
+                 AND MIN(direction) IN ('Eastbound', 'Westbound')
+                THEN MIN(direction) END AS direction
     FROM pcc_obs
+    GROUP BY vehicle_id, obs_date, observed_at
+),
+gaps AS (
+    SELECT *, LAG(observed_at) OVER (PARTITION BY vehicle_id, obs_date ORDER BY observed_at) AS prev_time
+    FROM readings
+),
+stints AS (
+    SELECT *, COUNT(*) FILTER (WHERE observed_at - prev_time > INTERVAL '30 minutes')
+                  OVER (PARTITION BY vehicle_id, obs_date ORDER BY observed_at) AS stint
+    FROM gaps
+),
+changes AS (
+    SELECT *, (LAG(direction) OVER w IS DISTINCT FROM direction
+            OR LAG(stint) OVER w IS DISTINCT FROM stint) AS is_change
+    FROM stints
+    WHERE direction IS NOT NULL
     WINDOW w AS (PARTITION BY vehicle_id, obs_date ORDER BY observed_at)
+),
+numbered AS (
+    SELECT *, COUNT(*) FILTER (WHERE is_change)
+                  OVER (PARTITION BY vehicle_id, obs_date ORDER BY observed_at) AS run_no
+    FROM changes
+),
+runs AS (
+    SELECT vehicle_id, obs_date, run_no, stint,
+           MIN(direction) AS direction, MIN(observed_at) AS started_at
+    FROM numbered
+    GROUP BY vehicle_id, obs_date, run_no, stint
+    HAVING COUNT(*) >= 2 AND MAX(lng) - MIN(lng) >= 0.01
 ),
 trip_starts AS (
     SELECT vehicle_id, obs_date, direction
-    FROM seq
-    WHERE direction IN ('Eastbound', 'Westbound')
-      AND (prev_dir IS DISTINCT FROM direction
-           OR observed_at - prev_time > INTERVAL '30 minutes')
+    FROM (SELECT *, LAG(direction) OVER w AS prev_dir, LAG(stint) OVER w AS prev_stint
+          FROM runs
+          WINDOW w AS (PARTITION BY vehicle_id, obs_date ORDER BY started_at)) r
+    WHERE prev_dir IS DISTINCT FROM direction OR prev_stint IS DISTINCT FROM stint
 ),
 trip_counts AS (
     SELECT vehicle_id, COUNT(*) AS total_trips
@@ -53,23 +87,53 @@ CREATE OR REPLACE VIEW public.daily_trip_stats
 WITH (security_invoker = true) AS
 WITH pcc_obs AS (
     SELECT vehicle_id, direction, observed_at,
-           (observed_at AT TIME ZONE 'America/New_York')::date AS obs_date
+           (observed_at AT TIME ZONE 'America/New_York')::date AS obs_date,
+           NULLIF(lng::float8, 0) AS lng
     FROM public.pcc_observations
     WHERE vehicle_type = 'pcc' OR vehicle_type IS NULL
 ),
-seq AS (
-    SELECT vehicle_id, direction, observed_at, obs_date,
-           LAG(direction)   OVER w AS prev_dir,
-           LAG(observed_at) OVER w AS prev_time
+readings AS (
+    SELECT vehicle_id, obs_date, observed_at, MIN(lng) AS lng,
+           CASE WHEN MIN(direction) = MAX(direction)
+                 AND MIN(direction) IN ('Eastbound', 'Westbound')
+                THEN MIN(direction) END AS direction
     FROM pcc_obs
+    GROUP BY vehicle_id, obs_date, observed_at
+),
+gaps AS (
+    SELECT *, LAG(observed_at) OVER (PARTITION BY vehicle_id, obs_date ORDER BY observed_at) AS prev_time
+    FROM readings
+),
+stints AS (
+    SELECT *, COUNT(*) FILTER (WHERE observed_at - prev_time > INTERVAL '30 minutes')
+                  OVER (PARTITION BY vehicle_id, obs_date ORDER BY observed_at) AS stint
+    FROM gaps
+),
+changes AS (
+    SELECT *, (LAG(direction) OVER w IS DISTINCT FROM direction
+            OR LAG(stint) OVER w IS DISTINCT FROM stint) AS is_change
+    FROM stints
+    WHERE direction IS NOT NULL
     WINDOW w AS (PARTITION BY vehicle_id, obs_date ORDER BY observed_at)
+),
+numbered AS (
+    SELECT *, COUNT(*) FILTER (WHERE is_change)
+                  OVER (PARTITION BY vehicle_id, obs_date ORDER BY observed_at) AS run_no
+    FROM changes
+),
+runs AS (
+    SELECT vehicle_id, obs_date, run_no, stint,
+           MIN(direction) AS direction, MIN(observed_at) AS started_at
+    FROM numbered
+    GROUP BY vehicle_id, obs_date, run_no, stint
+    HAVING COUNT(*) >= 2 AND MAX(lng) - MIN(lng) >= 0.01
 ),
 trip_starts AS (
     SELECT vehicle_id, obs_date, direction
-    FROM seq
-    WHERE direction IN ('Eastbound', 'Westbound')
-      AND (prev_dir IS DISTINCT FROM direction
-           OR observed_at - prev_time > INTERVAL '30 minutes')
+    FROM (SELECT *, LAG(direction) OVER w AS prev_dir, LAG(stint) OVER w AS prev_stint
+          FROM runs
+          WINDOW w AS (PARTITION BY vehicle_id, obs_date ORDER BY started_at)) r
+    WHERE prev_dir IS DISTINCT FROM direction OR prev_stint IS DISTINCT FROM stint
 ),
 day_trips AS (
     SELECT obs_date,

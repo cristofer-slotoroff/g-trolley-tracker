@@ -2,6 +2,7 @@
 // Returns hourly breakdown of PCC trolleys for a specific date
 
 import { createClient } from '@supabase/supabase-js';
+import { countTrips } from '../lib/trips.js';
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -37,7 +38,7 @@ export const handler = async (event) => {
 
         const { data: observations, error } = await supabase
             .from('pcc_observations')
-            .select('observed_at, vehicle_id, direction, late_minutes')
+            .select('observed_at, vehicle_id, direction, lng')
             .gte('observed_at', startOfDay)
             .lte('observed_at', endOfDay)
             .or('vehicle_type.eq.pcc,vehicle_type.is.null')
@@ -83,15 +84,13 @@ export const handler = async (event) => {
                     lastSeen: dt,
                     hours: new Set(),
                     observations: 0,
-                    directionSequence: [] // for trip counting
+                    readings: [] // for trip counting
                 };
             }
             vehicleMap[obs.vehicle_id].lastSeen = dt;
             vehicleMap[obs.vehicle_id].hours.add(hour);
             vehicleMap[obs.vehicle_id].observations++;
-            vehicleMap[obs.vehicle_id].directionSequence.push({
-                direction: obs.direction, time: dt
-            });
+            vehicleMap[obs.vehicle_id].readings.push({ direction: obs.direction, time: dt, lng: obs.lng });
         }
 
         // Format hourly breakdown (all 24 hours)
@@ -107,28 +106,11 @@ export const handler = async (event) => {
             });
         }
 
-        // Count trips per vehicle from direction sequences
-        // A trip = one continuous run in one direction. Direction change or >30 min gap = new trip.
-        function countVehicleTrips(dirSeq) {
-            let ebTrips = 0, wbTrips = 0;
-            let lastDir = null, lastTime = null;
-            for (const entry of dirSeq) {
-                const gap = lastTime ? (entry.time - lastTime) / (1000 * 60) : 0;
-                if (entry.direction !== lastDir || gap > 30) {
-                    if (entry.direction === 'Eastbound') ebTrips++;
-                    else if (entry.direction === 'Westbound') wbTrips++;
-                    lastDir = entry.direction;
-                }
-                lastTime = entry.time;
-            }
-            return { ebTrips, wbTrips, trips: ebTrips + wbTrips };
-        }
-
         // Format vehicle timelines
         let totalEbTrips = 0, totalWbTrips = 0;
         const vehicleTimelines = Object.entries(vehicleMap)
             .map(([id, data]) => {
-                const tripCounts = countVehicleTrips(data.directionSequence);
+                const tripCounts = countTrips(data.readings);
                 totalEbTrips += tripCounts.ebTrips;
                 totalWbTrips += tripCounts.wbTrips;
                 return {
