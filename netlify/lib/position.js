@@ -165,4 +165,4 @@ function boardingStop(stop, direction) {
     return USUAL_ROUTE[direction].reduce((best, other) => Math.abs(STOP_LNG[other] - STOP_LNG[stop]) < Math.abs(STOP_LNG[best] - STOP_LNG[stop]) ? other : best);
 }
 
-export { inYard, placeVehicle, stopsUntil, boardingStop, tripRoutes, tripFrom, rideMinutes };
+export { inYard, placeVehicle, stopsUntil, boardingStop, tripRoutes, tripFrom, tripOf, routeOf, rideMinutes, BRANCH_STOP };

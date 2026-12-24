@@ -2,6 +2,21 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-24 (morning, laptop): DRAFT widgets, version 1 (branch `new-first-screen`; not on the website, not at Apple)
+
+Cris: "I'd like to fix the look and function of the widgets too before we publish."
+
+- Look: the app's new top, made small. Sky, gold street, his trolley on the wire, the count, a red refresh button with the time of the news.
+- Wide widget: "Next at My Stop", minutes each way, and the trolley's number. The stop is the one picked in the app; the widget follows by itself. No stop picked: where each trolley is. No trolley out: the Best Time from Analytics.
+- Lock screen: his trolley in one color, the count, and the minutes at My Stop.
+- What did not work before: it never said when a trolley comes; minutes could not have been trusted anyway, since iOS reloads a widget only every 15 minutes or so. Now it counts down by itself each minute, and after 40 minutes without news it says what time the count is from instead of guessing. With no connection it keeps the last answer. Opening the app was meant to refresh the widgets and never did (wrong delegate for an app with scenes); it does now, on opening and on leaving.
+- Same minutes as the app: `widget-status` runs the page's own arrival code, copied to `netlify/lib/arrivals.js` by `scripts/sync-g-stops.py`. Compared at all 58 stops, both ways, on 6 real G vehicles: 55 answers the same within a minute, 61 none on both sides, 0 different.
+- The app hands the stop over through its own keychain group, so no new permission is needed at Apple. The app is version 1.1, build 5.
+- Checked on the iPhone 17 Pro simulator, with a replay: wide, small, both lock screen shapes, refresh, countdown, a stop change, no trolleys, the tinted home screen. A Release archive builds and signs. A real first-trolley alert reached the simulator this morning.
+- NOT checked: a real phone, a day of iOS's own refresh timing, StandBy.
+- Picture: `docs/new-look-draft/widgets-draft-1.png`. All states: `native/widget-pictures/run.sh <folder>`.
+- Before Apple: publish this branch first (the new widget needs the new `widget-status`), then new App Store profiles, new store pictures (the old look is on the store page), and his app blurb's 'Tap "See Trolley Analytics"'.
+
 ## 2026-12-24 (morning, laptop): the top trolley always moves, and its pole is easy to see
 
 Cris, on his phone: "the trolley animation doesn't work... the trolley pole is kind of hard to see. can you make it a little more visible? once thats done, lets get it to the app store". Then: "I'd like to fix the look and function of the widgets too before we publish."

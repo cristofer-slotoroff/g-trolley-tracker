@@ -550,6 +550,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('band-title').textContent = 'Philly Trolleys';
         initIntroToggle();
         initAlerts();
+        tellWidgets();
     }
 
     // Show test mode indicator if enabled
@@ -1226,9 +1227,16 @@ function renderNowMessage(pccCount, hasBuses) {
 function setChosenStop(value, tapped = null) {
     chosenStop = Number(value);
     localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
+    tellWidgets();
     // A tapped stop stays under the finger while the rows around it change size.
     holdInPlace(tapped && `.stop-row[data-stop="${tapped.dataset.stop}"]`, renderLineMap);
     renderAlerts();
+}
+
+// The iPhone widgets show the next trolley at this same stop. SceneDelegate.swift passes it on.
+function tellWidgets() {
+    if (localStorage.getItem(CHOSEN_STOP_KEY) === null) return;
+    window.webkit?.messageHandlers?.myStop?.postMessage(G_LINE_STOPS_SIMPLE[chosenStop].shortName);
 }
 
 // Whatever changes above it, this part of the page stays where the finger is.
@@ -1246,7 +1254,10 @@ let myStopOpen = false;
 function openMyStop(open) {
     myStopOpen = open;
     alertAsk = null;
-    if (!open) localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
+    if (!open) {
+        localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
+        tellWidgets();
+    }
     const panel = document.getElementById('my-panel');
     panel.classList.toggle('open', open);
     panel.inert = !open;
@@ -1346,14 +1357,15 @@ async function nextArrivalsAlongLine(vehicles) {
             latest = Math.max(latest, Math.round(minutesToStep(v, v.step + count) + a.shift + (b.shift - a.shift) * part));
             if (!minutes.has(stop)) minutes.set(stop, latest); // the first time it gets there
         });
-        return { direction: v.direction, minutes };
+        return { vehicle: v, direction: v.direction, minutes };
     });
 
-    return (stop, direction) => {
+    const nextAt = (stop, direction) => {
         // Only what is on its way there now. One that has passed may turn around or may go home.
         const coming = runs.filter(run => run.direction === direction && run.minutes.has(stop)).map(run => run.minutes.get(stop));
         return coming.length ? Math.min(...coming) : null;
     };
+    return Object.assign(nextAt, { runs }); // the widget lists them by car
 }
 
 // The next car to reach a stop in one direction.
