@@ -2,6 +2,20 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT Analytics, version 1 (branch `new-first-screen`, not live, not on main)
+
+Cris on Directions version 3: "yes. this looks great". Directions is approved.
+
+- Analytics keeps its five parts, their names and his words, in the new look: When Are Trolleys Usually Running, Today's Trolleys, All-Time Stats, PCC Trolley Roster, Service History. All open.
+- Service History is a calendar, one month at a time, shaded by how many trolleys ran. It replaces three levels of tapping (month, week, day). Biggest Day and Most Trolleys in One Day open their day there.
+- One day is one line per trolley across the hours, for today and for any past day. It replaces a bar chart, a list of numbers and a list of times.
+- The roster shows days in service as bars, with his front-facing trolley. A tap opens the rest. The old side-view trolley is gone from every screen.
+- Fixed: the old page grouped weeks into months, so March 2026 read "33 service days". It is 29.
+- FOUND, NOT FIXED: trip counts change on every request, on the live site too. Seven answers in a few minutes: 5,310 to 5,347 trips in all, 58 to 68 for the Biggest Day. The likely cause is `daily_trip_stats` and `vehicle_alltime_stats` in `supabase/analytics-views.sql`: they order readings by time only, and ties fall in any order. The Mac mini session is checking it, read only. The fix changes the live database, so it waits for Cris's word.
+- `analytics.js` is new; `app.js` is down to about 1,980 lines.
+- Checked: 12 months, 341 days and 19 hours against the records behind them, no difference; a saved copy with no connection; nothing saved, then Try Again; 320, 402 and 1200 px; Directions again; iPhone 17 Pro simulator.
+- Picture: `docs/new-look-draft/analytics-draft-1.png`.
+
 ## 2026-12-23 (evening, laptop): DRAFT Directions, version 3 (branch `new-first-screen`, not live, not on main)
 
 Cris on version 2: "yep, much better. one big issue though: the B and the L are the only two lines that do not have real time vehicle tracking and it looks like this has dropped from the other lines. the general format works, just make sure that the text size and formatting works so shit isnt awkward looking. i do like the general visual aesthetic though. Also, add "from..." to the "Direct Me" box so it's clear that's the origin. You can also abbreviate "Transit Center" to TC in the directions section across the board."

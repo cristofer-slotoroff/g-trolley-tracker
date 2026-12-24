@@ -2875,19 +2875,19 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 
 /* ---------- Directions (2026-12-23) ----------
    Where you are, then one gold or green row for each trolley you can catch, with the way to it above. */
-body[data-screen="ride"] header { display: none; }
-body[data-screen="ride"] .safe-top { background: var(--band); }
-body[data-screen="ride"] .band-rails { display: none; }
-body[data-screen="ride"] .container { padding: 12px; display: flex; flex-direction: column; }
+body:is([data-screen="ride"], [data-screen="stats"]) header { display: none; }
+body:is([data-screen="ride"], [data-screen="stats"]) .safe-top { background: var(--band); }
+body:is([data-screen="ride"], [data-screen="stats"]) .band-rails { display: none; }
+body:is([data-screen="ride"], [data-screen="stats"]) .container { padding: 12px; display: flex; flex-direction: column; }
 body[data-screen="ride"] .ride-from { order: -1; }
-body[data-screen="ride"] .app-promo { order: 1; }   /* the answer comes before the ad */
-body[data-screen="ride"] footer { order: 2; }
+body:is([data-screen="ride"], [data-screen="stats"]) .app-promo { order: 1; }   /* the answer comes before the ad */
+body:is([data-screen="ride"], [data-screen="stats"]) footer { order: 2; }
 
 .ride-from label { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px; padding: 9px 12px 0; font-weight: 700; }
 .ride-from label:last-child { padding-bottom: 12px; }
 .ride-from span { color: var(--ink-2); font-size: 0.92rem; }
 .my-card select, .ride-from select { text-overflow: ellipsis; }
-.ride-from select {
+.ride-from select, .month-pick select {
     min-height: 44px; width: 100%; padding: 6px 34px 6px 12px; font: inherit; font-size: 1.05rem; font-weight: 800; color: var(--plate-red);
     background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a1f2b' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center / 12px;
     border: 1.5px solid var(--ink); border-radius: 9px; -webkit-appearance: none; appearance: none;
@@ -2941,4 +2941,86 @@ body[data-screen="ride"] footer { order: 2; }
     .ride-car img { height: 48px; }
     .ride-from label { grid-template-columns: 54px minmax(0, 1fr); }
     .ride-from select { padding-right: 28px; font-size: 0.95rem; }
+}
+
+/* ---------- Analytics (2026-12-23) ----------
+   One green for every count of trolleys. A label sits left, its number right, on every tile. */
+.stat-tile > :not(.tile-head) { margin-left: 14px; margin-right: 14px; }
+.stat-tile > :last-child { margin-bottom: 14px; }
+.stat-tile h3 { margin: 18px 0 10px; color: var(--ink); font-size: 1rem; font-weight: 800; line-height: 1.3; text-wrap: balance; border: 0; padding: 0; }
+.stat-tile > h3 { margin-left: 14px; margin-right: 14px; }
+.stat-note { margin: 12px 0 0; font-size: 0.95rem; line-height: 1.45; text-wrap: pretty; }
+.stat-note.small { margin-top: 6px; font-size: 0.88rem; text-align: center; text-wrap: balance; }
+.stat-tile .panel-done { width: calc(100% - 28px); }
+
+.fact { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 9px 0; }
+.fact p { margin: 0; min-width: 0; line-height: 1.3; }
+.fact b { display: block; font-size: 0.98rem; font-weight: 700; }
+.fact span { display: block; margin-top: 1px; font-size: 0.88rem; color: var(--ink-2); text-wrap: balance; }
+.fact strong { flex: none; max-width: 62%; font-size: 1.05rem; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.fact + .fact, .fact + .fact-button, .fact-button + .fact, .fact-button + .fact-button { border-top: 1px solid var(--paper-line); }
+.fact-button { display: flex; align-items: center; gap: 10px; width: calc(100% - 28px); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fact-button .fact { flex: 1; min-width: 0; }
+.go { flex: none; width: 8px; height: 12px; fill: none; stroke: var(--plate-red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Hours run left to right, 5am to midnight, on every chart. */
+.hour-chart { padding-left: 16px; }
+.chart-area { position: relative; height: 118px; border-bottom: 1.5px solid var(--ink); }
+.chart-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--paper-line); }
+.chart-line b { position: absolute; left: -16px; top: -9px; font-size: 0.8rem; font-weight: 700; font-style: normal; line-height: 18px; }
+.chart-bars { position: absolute; inset: 0; display: flex; }
+.chart-bar { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; border: 0; background: none; cursor: pointer; }
+.chart-bar i { width: 100%; background: var(--east); border-radius: 4px 4px 0 0; opacity: 0.62; }
+.chart-bar.on i { opacity: 1; }
+.hour-marks { position: relative; height: 20px; }
+.hour-marks span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 0.78rem; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.chart-say { margin: 8px 0 0; font-weight: 800; text-align: center; text-wrap: balance; }
+
+/* One trolley, one line. */
+.day-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 12px 0 8px; font-size: 0.98rem; font-variant-numeric: tabular-nums; }
+.run { display: grid; grid-template-columns: 50px minmax(0, 1fr) 58px; align-items: center; gap: 8px; min-height: 32px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.run b { font-weight: 800; }
+.run > span:last-child { text-align: right; white-space: nowrap; font-weight: 600; }
+.run-track { position: relative; height: 14px; border-radius: 7px; background: #e6dfc8; }
+.run-track i { position: absolute; top: 0; bottom: 0; border-radius: 7px; background: var(--east); }
+.run.marks { min-height: 20px; }
+.run.marks .hour-marks span:nth-child(even) { display: none; } /* 6am, 12pm and 6pm are enough here */
+
+.roster { list-style: none; margin: 8px 0 0; padding: 0; }
+.roster li + li { border-top: 1px solid var(--paper-line); }
+.roster-row { display: grid; grid-template-columns: 30px 50px minmax(0, 1fr) 68px 12px; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 0.95rem; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.roster-row img { height: 36px; width: auto; justify-self: center; }
+.roster-row b { font-weight: 800; }
+.roster-row > span:nth-of-type(2) { text-align: right; font-weight: 600; white-space: nowrap; }
+.roster-bar { height: 14px; }
+.roster-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--east); }
+.fold { width: 12px; height: 8px; fill: none; stroke: var(--plate-red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.25s; }
+.roster li.open .fold { transform: scaleY(-1); }
+.roster-more { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.25s ease, visibility 0.25s; }
+.roster li.open .roster-more { grid-template-rows: 1fr; visibility: visible; }
+.roster-more > div { min-height: 0; overflow: hidden; padding-left: 38px; }
+.roster-more .fact { min-height: 36px; padding: 5px 0; }
+
+.month-pick { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 12px; font-weight: 700; }
+.month-pick span { color: var(--ink-2); font-size: 0.92rem; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 12px; text-align: center; }
+.calendar > b { padding-bottom: 2px; font-size: 0.8rem; font-weight: 700; }
+.cal-day { display: grid; place-items: center; height: 42px; padding: 0; border: 0; border-radius: 8px; font: inherit; font-size: 0.95rem; font-weight: 700; color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; }
+.cal-day:disabled { cursor: default; font-weight: 500; }
+.cal-day.off { color: #8b8671; font-weight: 500; }
+.cal-day.on { outline: 3px solid var(--plate-red); outline-offset: 1px; }
+.shade-0 { background: #fff; box-shadow: inset 0 0 0 1px var(--paper-line); }
+.shade-1 { background: #bcd6c4; }
+.shade-2 { background: #6fa886; }
+.shade-3 { background: var(--east); color: #fff; }
+.cal-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 12px 0 0; font-size: 0.85rem; font-weight: 600; }
+.cal-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.cal-key i { width: 15px; height: 15px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .roster-more, .fold { transition: none; } }
+@media (max-width: 359px) {
+    .run { grid-template-columns: 44px minmax(0, 1fr) 52px; gap: 6px; font-size: 0.82rem; }
+    .roster-row { grid-template-columns: 26px 46px minmax(0, 1fr) 62px 12px; gap: 6px; font-size: 0.88rem; }
+    .cal-day { height: 36px; }
+    .hour-marks span { font-size: 0.7rem; }
+    .cal-key { gap: 4px 9px; font-size: 0.78rem; }
 }

@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 rm -rf www && mkdir -p www
-for f in index.html app.js styles.css directions.js septa_lines.js manifest.json privacy.html support.html about.html; do
+for f in index.html app.js styles.css directions.js septa_lines.js analytics.js manifest.json privacy.html support.html about.html; do
   cp "../$f" www/
 done
 mkdir -p www/Graphics

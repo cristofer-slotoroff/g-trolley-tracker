@@ -55,7 +55,7 @@
     </section>
 
     <!-- The street. It sticks to the top on the way down, and the app's name slides up into it from the tile below. -->
-    <div class="hero-band" id="hero-band" data-tab="now ride">
+    <div class="hero-band" id="hero-band" data-tab="now ride stats">
         <div class="band-inner">
             <!-- 0,0 is the same far point as in the picture above, 28 pixels over this band. -->
             <svg class="band-rails" viewBox="-100 28 200 54" width="200" height="54" aria-hidden="true"><g class="rails"><polygon points="-23.9,26.0 -21.3,26.0 -78.6,96.0 -88.2,96.0"/><polygon points="21.3,26.0 23.9,26.0 88.2,96.0 78.6,96.0"/></g><g class="glint g0"><rect x="-74" y="82" width="5" height="7"/><rect x="69" y="82" width="5" height="7"/></g><g class="glint g1"><rect x="-62" y="69" width="4" height="6"/><rect x="58" y="69" width="4" height="6"/></g><g class="glint g2"><rect x="-52" y="58" width="4" height="5"/><rect x="49" y="58" width="4" height="5"/></g><g class="glint g3"><rect x="-43" y="48" width="3" height="4"/><rect x="40" y="48" width="3" height="4"/></g><g class="glint g4"><rect x="-36" y="40" width="2" height="4"/><rect x="34" y="40" width="2" height="4"/></g><g class="glint g5"><rect x="-30" y="33" width="2" height="3"/><rect x="28" y="33" width="2" height="3"/></g></svg>
@@ -144,93 +144,8 @@
         </section>
 
         <!-- Collapsible Stats Section -->
-        <section class="card stats-card" data-tab="stats">
-            <button class="stats-toggle" onclick="toggleStats()" aria-expanded="false" aria-controls="stats-content">
-                <span class="stats-toggle-text">See Trolley Analytics</span>
-                <span class="stats-toggle-icon">▼</span>
-            </button>
-            <div id="stats-content" class="stats-content" hidden>
-                <div id="stats-loading" class="stats-loading">Loading statistics...</div>
-
-                <div id="stats-data" class="stats-data" style="display: none;">
-                    <!-- Subsection: When Are Trolleys Usually Running? (open by default) -->
-                    <div class="stats-subsection expanded" id="subsection-usual">
-                        <button class="subsection-toggle" onclick="toggleSubsection('subsection-usual')" aria-expanded="true" aria-controls="subsection-usual-content">
-                            <span>When Are Trolleys Usually Running?</span>
-                            <span class="subsection-icon">&#9660;</span>
-                        </button>
-                        <div class="subsection-content" id="subsection-usual-content">
-                            <p class="stats-intro">Based on daily tracking data in the app, here's when PCC Trolleys typically run. Note: inclement weather and maintenance can affect service.</p>
-                            <div class="stats-summary">
-                                <div class="stat-box">
-                                    <span class="stat-value" id="stat-days-tracked">--</span>
-                                    <span class="stat-label">Days Tracked</span>
-                                </div>
-                                <div class="stat-box">
-                                    <span class="stat-value" id="stat-typical-hours">--</span>
-                                    <span class="stat-label">Typical Hours</span>
-                                </div>
-                                <div class="stat-box">
-                                    <span class="stat-value" id="stat-best-time">--</span>
-                                    <span class="stat-label">Best Time</span>
-                                </div>
-                            </div>
-                            <div class="stats-section today-section" id="today-section">
-                                <h3 id="today-header">Today's Trolleys</h3>
-                                <div id="today-content"></div>
-                            </div>
-                            <div class="stats-section">
-                                <h3>How Many Trolleys Run Each Hour?</h3>
-                                <p class="stats-note" id="hourly-subtitle"></p>
-                                <div id="concurrency-chart" class="concurrency-chart"></div>
-                                <p class="stats-note" id="peak-concurrent-note"></p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Subsection: All-Time Stats (collapsed by default) -->
-                    <div class="stats-subsection" id="subsection-alltime">
-                        <button class="subsection-toggle" onclick="toggleSubsection('subsection-alltime')" aria-expanded="false" aria-controls="subsection-alltime-content">
-                            <span>All-Time Stats</span>
-                            <span class="subsection-icon">&#9660;</span>
-                        </button>
-                        <div class="subsection-content" id="subsection-alltime-content">
-                            <div id="alltime-stats"></div>
-                        </div>
-                    </div>
-
-                    <!-- Subsection: PCC Trolley Roster (collapsed by default on the website) -->
-                    <div class="stats-subsection" id="subsection-roster">
-                        <button class="subsection-toggle" onclick="toggleSubsection('subsection-roster')" aria-expanded="false" aria-controls="subsection-roster-content">
-                            <span>PCC Trolley Roster</span>
-                            <span class="subsection-icon">&#9660;</span>
-                        </button>
-                        <div class="subsection-content" id="subsection-roster-content">
-                            <p class="stats-note">Ranked by days in service. Tap a trolley for stats.</p>
-                            <div id="vehicle-roster" class="vehicle-roster"></div>
-                            <div id="roster-detail" class="roster-detail" style="display: none;"></div>
-                        </div>
-                    </div>
-
-                    <!-- Subsection: Service History (open by default) -->
-                    <div class="stats-subsection expanded" id="subsection-history">
-                        <button class="subsection-toggle" onclick="toggleSubsection('subsection-history')" aria-expanded="true" aria-controls="subsection-history-content">
-                            <span>Service History</span>
-                            <span class="subsection-icon">&#9660;</span>
-                        </button>
-                        <div class="subsection-content" id="subsection-history-content">
-                            <p class="stats-note">Tap a day to see hourly detail:</p>
-                            <div id="recent-days" class="recent-days"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="stats-error" class="stats-error" style="display: none;">
-                    <p>Unable to load statistics right now.</p>
-                    <button type="button" class="refresh-btn" onclick="loadStats()">Try again</button>
-                </div>
-            </div>
-        </section>
+        <!-- Drawn by analytics.js. -->
+        <div id="stats-page" data-tab="stats"></div>
 
         <!-- Station Selector -->
         <!-- Fellow Philly Trolley Trackers (2026-09-16): web only. Live visitor
@@ -286,5 +201,6 @@
     <script src="septa_lines.js"></script>
     <script src="app.js"></script>
     <script src="directions.js"></script>
+    <script src="analytics.js"></script>
 </body>
 </html>
