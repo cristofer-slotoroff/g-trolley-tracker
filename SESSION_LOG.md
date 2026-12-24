@@ -2,6 +2,16 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-24 (morning, laptop): the top trolley always moves, and its pole is easy to see
+
+Cris, on his phone: "the trolley animation doesn't work... the trolley pole is kind of hard to see. can you make it a little more visible? once thats done, lets get it to the app store". Then: "I'd like to fix the look and function of the widgets too before we publish."
+
+- Why it stood still: it only moved while trolleys were out, and by 9 AM on Christmas Eve none were. It always moves now. With Reduce Motion on, the light still runs along the rails and the rest stays still.
+- His trolley has a dark, thicker pole on every light or gold ground (`scripts/make-dark-pole.py` draws it). The green lane keeps the silver pole.
+- Two flaws the 7:49 AM check found with real trolleys: a number touched the station's name at big stations, and a car waiting at 63rd covered "Westmoreland" with its pole. Both have room now. Where two numbers and a name do not fit on one line, the numbers go under the name.
+- Checked: every stop with one and two cars at eight widths from 320 to 600 px (closest gap 2.9 px), four screens without errors, motion in iPhone Safari with and without trolleys.
+- The morning check otherwise passed with 3 real trolleys: right count, right stops, right sides, Directions from six stations. No arrival time was graded, because the laptop slept during both watches.
+
 ## 2026-12-23 (night, laptop): THE NEW WEBSITE IS PUBLISHED
 
 Cris, asked "Want me to publish the new website now?": "Yes, publish it".

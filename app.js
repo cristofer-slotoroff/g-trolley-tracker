@@ -1164,7 +1164,8 @@ function plainStopName(index) {
 }
 
 // Cris's own trolley, and a plain bus. No transit agency logo or paint scheme ships on any screen.
-const VEHICLE_ART = { pcc: 'Graphics/trolley-front.png', pccOnYellow: 'Graphics/trolley-front-dark-pole.png', bus: 'Graphics/bus-front.svg' };
+// His trolley's silver pole is hard to see on a light ground, so it is dark there. The green lane keeps the silver one.
+const VEHICLE_ART = { pcc: 'Graphics/trolley-front-dark-pole.png', pccOnGreen: 'Graphics/trolley-front.png', bus: 'Graphics/bus-front.svg' };
 
 // Trolleys, plus buses when the box is checked. Buses alone when no trolley is out.
 function vehiclesOnScreen() {
@@ -1185,6 +1186,7 @@ function updateTrolleyDetails() {
     renderLineMap();
 }
 
+// The picture is always the trolley, never a bus: it hangs from the wire. It always moves; standing still while none were out looked broken. (Cris, 2026-12-24.)
 function renderHero(pccCount) {
     const el = document.getElementById('hero-count');
     if (!el) return;
@@ -1198,8 +1200,6 @@ function renderHero(pccCount) {
         el.innerHTML = `<span class="hero-number">${pccCount}</span>${words(pccCount === 1 ? 'Trolley' : 'Trolleys', when)}`;
     }
     document.getElementById('mini-count').textContent = feedState.kind === 'none' ? '' : pccCount;
-    // Always the trolley, never a bus: it hangs from the wire. It stands still while none are out. (Cris, 2026-12-23.)
-    document.getElementById('hero')?.classList.toggle('rolling', feedState.kind === 'live' && pccCount > 0);
 }
 
 function renderNowMessage(pccCount, hasBuses) {
@@ -1451,7 +1451,7 @@ function drawEveryStop(map, vehicles) {
     const rider = (vehicle, k) => {
         const { at, pos, near } = vehicle.spot;
         const west = vehicle.direction === 'Westbound';
-        const art = !vehicle.isPCC ? VEHICLE_ART.bus : west ? VEHICLE_ART.pccOnYellow : VEHICLE_ART.pcc;
+        const art = !vehicle.isPCC ? VEHICLE_ART.bus : west ? VEHICLE_ART.pcc : VEHICLE_ART.pccOnGreen;
         return `<img class="rider ${west ? 'west' : 'east'}" style="--off:${at ? 0 : Math.round((pos - near) * 30)}px;--k:${k}" src="${art}" alt="${vehicle.isPCC ? 'PCC Trolley' : 'Bus'} ${vehicle.vehicle}, ${vehicle.direction}, ${placeText(vehicle)}">`;
     };
     // The number, and only what the picture cannot say: waiting at its first stop, an old position, a short trip.
@@ -1460,7 +1460,7 @@ function drawEveryStop(map, vehicles) {
         const old = vehicle.seenAt && Date.now() - vehicle.seenAt > 3 * 60000 ? `Seen ${formatTime(new Date(vehicle.seenAt))}` : '';
         const short = vehicle.endsAt !== (west ? 0 : G_LINE_STOPS_SIMPLE.length - 1) ? (vehicle.endsAt === vehicle.spot.near ? 'Last Stop' : `To ${plainStopName(vehicle.endsAt)}`) : '';
         const more = old || short || (vehicle.spot.waiting ? 'Waiting' : '');
-        return `<b>${west ? '&#9650; ' : ''}#${vehicle.vehicle}${west ? '' : ' &#9660;'}</b>${more ? `<small>${more}</small>` : ''}`;
+        return `<b>${west ? '<i>&#9650; </i>' : ''}#${vehicle.vehicle}${west ? '' : '<i> &#9660;</i>'}</b>${more ? `<small>${more}</small>` : ''}`;
     };
     const focused = document.activeElement?.closest?.('.stop-row')?.dataset.stop;
     map.innerHTML = `<div class="label-row">${lanes}</div>` + G_LINE_STOPS_SIMPLE.map((info, stop) => {
@@ -1479,7 +1479,20 @@ function drawEveryStop(map, vehicles) {
             </div>`;
     }).join('');
     if (focused !== undefined) map.querySelector(`.stop-row[data-stop="${focused}"] .stop-name`)?.focus({ preventScroll: true });
+    fitBusyStops();
 }
+
+// Where the numbers do not fit beside the stop's name, they go under it.
+function fitBusyStops() {
+    for (const row of document.querySelectorAll('.stop-row:is(.here-west, .here-east)')) {
+        row.classList.remove('stacked');
+        const east = row.querySelector('.who.east');
+        const room = row.querySelector('.lane.east').getBoundingClientRect().left;
+        if (east.getBoundingClientRect().right > room + 1) row.classList.add('stacked');
+    }
+}
+window.addEventListener('resize', fitBusyStops);
+document.addEventListener('screen', fitBusyStops);
 
 // On the way down the page: the sky slides off, the yellow band sticks to the top, the app's name glides
 // from its tile up into the band, and the My Stop bar sticks right below.

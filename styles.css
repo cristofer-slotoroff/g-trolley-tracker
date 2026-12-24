@@ -613,18 +613,17 @@ body[data-screen="now"].on-street .safe-top { background: var(--band); }
 .hero-scene .span { transform: scale(1.15); transform-origin: 0 0; transform-box: view-box; }
 .hero-scene .spark { fill: #f07800; shape-rendering: crispEdges; opacity: 0; }
 .hero-scene .spark rect:nth-child(even) { fill: #fff; }
-/* While trolleys are out it rattles, light runs back along the rails and the pole sparks, all in a few chunky frames. Still for anyone who asks for less motion. */
+/* It rattles, light runs back along the rails and the pole sparks, all in a few chunky frames. A phone set to Reduce Motion keeps only the light on the rails. */
+.band-rails .glint { animation: glint 2.4s steps(1) infinite; }
+.band-rails .g1 { animation-delay: 0.1s; }
+.band-rails .g2 { animation-delay: 0.2s; }
+.band-rails .g3 { animation-delay: 0.3s; }
+.band-rails .g4 { animation-delay: 0.4s; }
+.band-rails .g5 { animation-delay: 0.5s; }
 @media (prefers-reduced-motion: no-preference) {
-    .rolling + .hero-band .glint { animation: glint 2.4s steps(1) infinite; }
-    .rolling + .hero-band .glint.g0 { animation-delay: 0.0s; }
-    .rolling + .hero-band .glint.g1 { animation-delay: 0.1s; }
-    .rolling + .hero-band .glint.g2 { animation-delay: 0.2s; }
-    .rolling + .hero-band .glint.g3 { animation-delay: 0.3s; }
-    .rolling + .hero-band .glint.g4 { animation-delay: 0.4s; }
-    .rolling + .hero-band .glint.g5 { animation-delay: 0.5s; }
-    .rolling .hero-art { animation: rattle 0.6s steps(1) infinite; }
-    .rolling .span { animation: pass 6s steps(1) infinite; }
-    .rolling .spark { animation: spark 6s steps(1) infinite; }
+    .hero-art { animation: rattle 0.6s steps(1) infinite; }
+    .hero-scene .span { animation: pass 6s steps(1) infinite; }
+    .hero-scene .spark { animation: spark 6s steps(1) infinite; }
 }
 @keyframes glint { 0% { visibility: visible; } 4.2%, 100% { visibility: hidden; } }
 @keyframes rattle { 0% { transform: none; } 50%, 100% { transform: translateY(-1px); } }
@@ -735,6 +734,7 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .stop-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); min-height: 31px; padding: 0 var(--lane); justify-items: center; }
 .stop-row.big { min-height: 42px; }
 .label-row { height: 10px; }
+.label-row:has(+ :is(.here-west, .here-east)) { height: 28px; } /* room for the pole of a car waiting at 63rd */
 .lane { position: absolute; top: 0; bottom: 0; width: var(--lane); }
 .lane.west { left: 0; background: var(--west); }
 .lane.east { right: 0; background: var(--east); }
@@ -768,10 +768,16 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .stop-row:is(.here-west, .here-east) .stop-name::after { inset: -8px -120px; }
 .stop-row.here-east:not(.big, .mine) .stop-name { color: #fff; }
 .stop-row.here-west.here-east:not(.big, .mine) .stop-name { background: #fff; color: var(--ink); }
-.who { line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.who { line-height: 1.15; padding: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .who.west { justify-self: start; padding-left: calc(21px + var(--more) * 40px); }
 .who.east { justify-self: end; padding-right: calc(21px + var(--more) * 40px); color: #fff; text-align: right; }
 .stop-row.here-west.here-east .who b { font-size: 0.86rem; }
+.who i { font-style: normal; }
+.stop-row.here-west.here-east .who i { display: none; } /* the two colors already say which way */
+.stop-row.stacked { grid-template-columns: 1fr 1fr; row-gap: 3px; padding-top: 6px; padding-bottom: 6px; }
+.stop-row.stacked .stop-name { grid-area: 1 / 1 / 2 / 3; }
+.stop-row.stacked .who { grid-row: 2; }
+.stop-row.stacked .who.east { grid-column: 2; }
 .who b { display: block; font-size: 0.95rem; font-weight: 800; }
 .who small { display: block; font-size: 0.72rem; font-weight: 700; }
 /* Bigger than its lane, with an edge that stands clear: dark on gold, white on green. */

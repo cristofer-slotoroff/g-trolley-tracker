@@ -82,7 +82,7 @@ function usualTile(stats) {
     const bars = hours.map(h => `<button type="button" class="chart-bar ${inside(best, h.hour) ? 'best' : inside(typical, h.hour) ? 'typical' : ''}" aria-label="${usualText(h)}"><i style="height:${(h.avgConcurrent / top) * 100}%"></i></button>`).join('');
     return statTile('When Are Trolleys Usually Running?', `
         <p class="stat-note">Based on daily tracking data in the app, here's when PCC Trolleys typically run. Note: inclement weather and maintenance can affect service.</p>
-        ${best && stats.bestDay ? `<div class="best-time"><img src="${VEHICLE_ART.pccOnYellow}" alt=""><p><span>Best Time</span><b>${stats.bestDay}, ${stats.bestHourRange.replace(/ /g, '&nbsp;')}</b></p></div>` : ''}
+        ${best && stats.bestDay ? `<div class="best-time"><img src="${VEHICLE_ART.pcc}" alt=""><p><span>Best Time</span><b>${stats.bestDay}, ${stats.bestHourRange.replace(/ /g, '&nbsp;')}</b></p></div>` : ''}
         <h3>How Many Trolleys Run Each Hour?</h3>
         <div class="hour-chart"><div class="chart-area">${lines}<div class="chart-bars">${bars}</div></div>${hourMarks()}</div>
         <p class="cal-key">${best ? '<span><i class="shade-3"></i>Best time</span>' : ''}${typical ? `<span><i class="shade-2"></i>Typical hours, ${stats.typicalHoursFormatted.replace(/ /g, '&nbsp;')}</span>` : ''}</p>

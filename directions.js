@@ -388,7 +388,7 @@ function rideSteps({ trip, stop, spare, tight }) {
 // The last line of every option: the trolley itself, gold for westbound and green for eastbound.
 function rideCatch({ car, direction, stop, time, turning, trip, spare, minutes }) {
     const west = direction === 'Westbound';
-    const art = car.isPCC ? (west ? VEHICLE_ART.pccOnYellow : VEHICLE_ART.pcc) : VEHICLE_ART.bus;
+    const art = car.isPCC ? (west ? VEHICLE_ART.pcc : VEHICLE_ART.pccOnGreen) : VEHICLE_ART.bus;
     const about = turning || car.spot.waiting;
     const kind = car.isPCC ? 'Trolley' : 'Bus';
     const way = west ? '&#9664; WB' : 'EB &#9654;';
