@@ -44,7 +44,9 @@ export const handler = async (event) => {
     const headers = {
         'Content-Type': 'application/json',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=300' // Cache for 5 minutes
+        'Cache-Control': 'public, max-age=300', // Cache for 5 minutes
+        // One saved answer for every visitor, kept by Netlify, so a crowd costs the database one request. (2026-12-23)
+        'Netlify-CDN-Cache-Control': 'public, durable, max-age=300, stale-while-revalidate=600'
     };
 
     if (event.httpMethod === 'OPTIONS') {

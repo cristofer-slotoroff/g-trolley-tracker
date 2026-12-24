@@ -5,6 +5,14 @@
 -- anon users get nothing because the underlying tables have RLS with no policies.
 
 -- ============================================================
+-- Index on the trolley rows alone (51,000 of 546,000 rows), for views 1 and 2.
+-- Finding those rows took 1.5 s without it and 0.06 s with it. (2026-12-23)
+-- ============================================================
+CREATE INDEX IF NOT EXISTS idx_pcc_obs_trolleys
+    ON public.pcc_observations (vehicle_id, observed_at) INCLUDE (direction, lng)
+    WHERE vehicle_type = 'pcc' OR vehicle_type IS NULL;
+
+-- ============================================================
 -- View 1: vehicle_alltime_stats — per-vehicle all-time stats.
 -- A "trip" = one run in one direction by one vehicle on one day: seen at least
 -- twice in a row, moved at least 0.01 degrees of longitude (half a mile), after a
