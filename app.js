@@ -14,7 +14,8 @@ const FUNCTIONS_BASE = IS_NATIVE ? `${WEB_ORIGIN}/.netlify/functions` : '/.netli
 const CONFIG = {
     API_BASE: `${FUNCTIONS_BASE}/septa-proxy`,
     REFRESH_INTERVAL: 60000,
-    // Measured from the tracker's own records, 45 days to 2026-12-22 (was a 1.5 guess, which ran 9 min late).
+    // The line's average, measured from the tracker's own records, 45 days to 2026-12-22 (was a 1.5 guess, which
+    // ran 9 min late). Trolleys use TROLLEY_PACE, by stretch and time of day; this is what is left when nothing better is known.
     MINUTES_PER_STOP: 1.07,
     TURNAROUND_MINUTES: 10,
     ESTIMATED_HEADWAY: 15
@@ -281,6 +282,8 @@ const G_LINE_STOPS_SIMPLE = [
 ];
 
 // ---------- Where a car is, and the stops still ahead of it (2026-12-23) ----------
+// SHARED: scripts/sync-g-stops.py copies this block to netlify/lib/position.js, so the page, the widget and
+// the alerts always agree. Run it after any change here.
 // Position comes from the car's own GPS. SEPTA's "next stop" can trail the car by several stops,
 // so it is used only when the GPS point is missing or off the line.
 // Longitude alone places a car: it rises at every stop from 63rd St to Westmoreland.
@@ -304,27 +307,52 @@ const USUAL_ROUTE = Object.fromEntries(['Westbound', 'Eastbound'].map(direction 
     return [direction, direction === 'Westbound' ? stops.reverse() : stops];
 }));
 
-// Each trip's own stops, in order, from SEPTA. Kept ten minutes, since SEPTA can skip a stop mid-trip.
+// Each trip's own stops and timetable, in order, from SEPTA: trip number -> tripFrom(...).
 const tripRoutes = new Map();
-async function loadTripRoutes(vehicles) {
-    const old = Date.now() - 10 * 60000;
-    const ids = [...new Set(vehicles.map(v => String(v.tripId)))].filter(id => /^\d{2,}$/.test(id) && !(tripRoutes.get(id)?.at > old));
-    if (!ids.length) return;
-    try {
-        const response = await appFetch(`${CONFIG.API_BASE}?type=trips&ids=${ids.join(',')}`);
-        const { trips = {} } = response.ok ? await response.json() : {};
-        for (const [id, stopIds] of Object.entries(trips)) {
-            const route = stopIds.map(getStopIndexFromId).filter((stop, i, all) => stop >= 0 && stop !== all[i - 1]);
-            if (route.length > 10) tripRoutes.set(id, { at: Date.now(), route });
+// Trips this page has seen down at the Frankford-Delaware loop, so their way back is not counted as the way in.
+const seenAtLoop = new Set();
+
+// stops: [[stop number, "HH:MM:SS"], ...]. route is the line's stops in the order the trip makes them. Two
+// corners in a row under one name count once: reach is the first, leave is the last, in minutes of the day.
+function tripFrom(stops) {
+    const trip = { at: Date.now(), route: [], reach: [], leave: [], stepOf: {} };
+    for (const [id, time] of stops) {
+        const stop = getStopIndexFromId(id);
+        if (stop < 0) continue;
+        const [hours, minutes, seconds] = String(time).split(':').map(Number);
+        const clock = hours * 60 + minutes + (seconds || 0) / 60;
+        if (stop !== trip.route[trip.route.length - 1]) {
+            trip.route.push(stop);
+            trip.reach.push(clock);
         }
-    } catch (error) {
-        console.error('Trip stops not loaded:', error); // the usual stop order stands in
+        trip.stepOf[String(id)] = trip.route.length - 1;
+        trip.leave[trip.route.length - 1] = clock;
     }
+    return trip;
+}
+
+// SEPTA's timetable sends many trips down Frankford Av to the loop and back. Buses do it. Trolleys do not:
+// 0 of 925 trolley passes in 60 days of GPS (2026-12-23). So a trolley's trip is that list without the loop,
+// and without the minutes the loop takes. A trip that ends at the loop is left as it is.
+function withoutLoop(trip) {
+    if (trip.straight) return trip.straight;
+    const down = trip.route.indexOf(BRANCH_STOP - 1);
+    const back = trip.route.lastIndexOf(BRANCH_STOP - 1);
+    if (back <= down) return (trip.straight = trip);
+    const cut = back - down;
+    const saved = trip.reach[back] - trip.leave[down];
+    const skip = (list, less) => [...list.slice(0, down + 1), ...list.slice(back + 1).map(value => value - less)];
+    const stepOf = Object.fromEntries(Object.entries(trip.stepOf).map(([id, step]) => [id, step <= down ? step : Math.max(down, step - cut)]));
+    return (trip.straight = { ...trip, route: skip(trip.route, 0), reach: skip(trip.reach, saved), leave: skip(trip.leave, saved), stepOf, loopMinutes: saved, loopAfter: down });
+}
+function tripOf(vehicle) {
+    const trip = tripRoutes.get(String(vehicle.tripId));
+    return trip && vehicle.isPCC ? withoutLoop(trip) : trip;
 }
 
 // The stops of this car's trip, in the order it makes them.
 function routeOf(vehicle) {
-    const own = tripRoutes.get(String(vehicle.tripId))?.route;
+    const own = tripOf(vehicle)?.route;
     if (own) return own;
     // No trip list: the usual stops, ending where the sign on the car says.
     const end = G_LINE_STOPS_SIMPLE.findIndex(stop => stop.name.toLowerCase() === String(vehicle.destination || '').trim().toLowerCase());
@@ -335,20 +363,23 @@ function routeOf(vehicle) {
 
 // next: the stop it reaches next (the stop itself while it is there). at: standing at that stop.
 // near: the closest stop. pos: how far along the line, in stops, 0 at 63rd St.
-// ahead: every stop still to come, in order.
+// along: the same, in steps of its own trip. ahead: every stop still to come, in order.
 function placeVehicle(vehicle) {
     vehicle.spot = null;
+    vehicle.septaStopId ??= String(vehicle.nextStopId); // SEPTA's own answer, before it is replaced below
     vehicle.inYard = inYard(Number(vehicle.lat), Number(vehicle.lng));
     if (vehicle.direction === 'Unknown' || vehicle.inYard) return;
     const route = routeOf(vehicle);
+    const septaStep = tripOf(vehicle)?.stepOf[vehicle.septaStopId] ?? -1;
     const west = vehicle.direction === 'Westbound';
     const x = Number(vehicle.lng);
     const y = Number(vehicle.lat);
     const lastStop = STOP_LNG.length - 1;
     const onLine = y > 39.963 && y < 39.99 && x > STOP_LNG[0] - 0.004 && x < STOP_LNG[lastStop] + 0.004;
-    const set = (step, near, at, pos) => {
+    const set = (step, near, at, pos, along = step) => {
         // Waiting: still at the first stop of its trip, often for 15 minutes.
-        vehicle.spot = { next: route[step], near, at, pos, waiting: at && step === 0 };
+        vehicle.spot = { next: route[step], near, at, pos, along, waiting: at && step === 0 };
+        vehicle.step = step;
         vehicle.ahead = route.slice(step);
         vehicle.endsAt = route[route.length - 1];
         // Every screen counts from the same place.
@@ -356,14 +387,20 @@ function placeVehicle(vehicle) {
     };
 
     if (!onLine) {
-        const septa = getStopIndexFromId(vehicle.nextStopId);
-        const step = route.indexOf(septa);
-        if (step >= 0) set(step, septa, false, Math.min(lastStop, Math.max(0, septa + (west ? 0.5 : -0.5))));
+        const septa = getStopIndexFromId(vehicle.septaStopId);
+        const step = septaStep >= 0 ? septaStep : route.indexOf(septa);
+        if (step >= 0) set(step, septa, false, Math.min(lastStop, Math.max(0, septa + (west ? 0.5 : -0.5))), Math.max(0, step - 0.5));
         return;
     }
-    // Down the branch at Frankford-Delaware, south of Girard Av.
+    // Trips by way of Frankford-Delaware pass Frankford Av twice: on the way down and on the way back.
+    const corner = BRANCH_STOP - 1;
+    const down = route.indexOf(corner);
+    const back = route.lastIndexOf(corner);
+    if (y < 39.9655 && back > down) seenAtLoop.add(String(vehicle.tripId));
+    const cameBack = back > down && (septaStep >= back || (y >= 39.9675 && seenAtLoop.has(String(vehicle.tripId))));
     if (y < 39.9675 && route.includes(BRANCH_STOP)) {
-        set(route.indexOf(BRANCH_STOP), BRANCH_STOP, true, BRANCH_STOP);
+        if (cameBack) set(back, corner, false, corner + 0.5, back - 0.5);
+        else set(route.indexOf(BRANCH_STOP), BRANCH_STOP, true, BRANCH_STOP);
         return;
     }
     // The last stop it has already reached, then the one after. The branch has Frankford Av's own longitude, so it cannot be passed here.
@@ -379,7 +416,52 @@ function placeVehicle(vehicle) {
     const near = part < 0.5 ? behind : front;
     const pos = behind + (front - behind) * part;
     const at = Math.abs(x - STOP_LNG[near]) < AT_STOP_DEGREES || passed < 0 || passed === route.length - 1;
-    set(at ? route.indexOf(near) : step, near, at, at ? near : pos);
+    if (at) set(near === corner && cameBack ? back : route.indexOf(near), near, true, near);
+    else set(step, near, false, pos, step - 1 + part);
+}
+
+// Riding time from where a car is to a later step of its trip, by that trip's own timetable: the loop,
+// the slow stretches and the time of day are all in it. Null when SEPTA gave no timetable.
+function rideMinutes(vehicle, step) {
+    const trip = tripOf(vehicle);
+    const { along } = vehicle.spot;
+    if (!trip || !Number.isFinite(trip.reach[step])) return null;
+    const last = Math.floor(along);
+    const from = along === last ? trip.leave[last] : trip.leave[last] + (along - last) * (trip.reach[last + 1] - trip.leave[last]);
+    return Math.max(0, trip.reach[step] - from);
+}
+
+// How many stops until this car reaches a stop: 1 is its next stop, 0 is there now.
+// Counted on the car's own trip. Nothing once it has passed, or when its trip never stops there.
+function stopsUntil(vehicle, stop) {
+    const step = vehicle.ahead.indexOf(stop);
+    return step < 0 ? null : step + (vehicle.spot.at ? 0 : 1);
+}
+
+// Where to stand for a direction. Four stops serve one direction only: the other side boards at the closest stop.
+const servesStop = (stop, direction) => stop === BRANCH_STOP || USUAL_ROUTE[direction].includes(stop);
+function boardingStop(stop, direction) {
+    if (stop < 0 || servesStop(stop, direction)) return stop;
+    return USUAL_ROUTE[direction].reduce((best, other) => Math.abs(STOP_LNG[other] - STOP_LNG[stop]) < Math.abs(STOP_LNG[best] - STOP_LNG[stop]) ? other : best);
+}
+
+// ---------- End of the shared block ----------
+
+// Each trip's own stops, in order, from SEPTA. Kept ten minutes, since SEPTA can skip a stop mid-trip.
+async function loadTripRoutes(vehicles) {
+    const old = Date.now() - 10 * 60000;
+    const ids = [...new Set(vehicles.map(v => String(v.tripId)))].filter(id => /^\d{2,}$/.test(id) && !(tripRoutes.get(id)?.at > old));
+    if (!ids.length) return;
+    try {
+        const response = await appFetch(`${CONFIG.API_BASE}?type=trips&ids=${ids.join(',')}`);
+        const { trips = {} } = response.ok ? await response.json() : {};
+        for (const [id, stops] of Object.entries(trips)) {
+            const trip = tripFrom(stops);
+            if (trip.route.length > 10) tripRoutes.set(id, trip);
+        }
+    } catch (error) {
+        console.error('Trip stops not loaded:', error); // the usual stop order stands in
+    }
 }
 
 // G Line Transfer Points - where other metro lines intersect
@@ -4862,6 +4944,70 @@ function minutesForStops(stops) {
     return Math.round(stops * CONFIG.MINUTES_PER_STOP);
 }
 
+// How fast trolleys really run, in minutes per stop, measured from the tracker's own GPS history.
+// By direction and time of day, for four stretches: 63rd to Lancaster, to Broad, to Front, to Westmoreland.
+// Learned from Jul 15 to Oct 24, 2026, then tested blind on the next 60 days: 15,219 predictions for 2,799 real
+// arrivals. Typical miss 1.3 min (1.6 before), and a trolley running early comes 2+ min sooner than promised 7%
+// of the time (30% before). Do not retune these by eye: see SESSION_LOG.md, 2026-12-23.
+const TROLLEY_PACE = {
+    Westbound: { am: [0.95, 1.16, 1.11, 0.98], mid: [0.95, 1.08, 1.12, 0.91], pm: [0.95, 1.19, 1.10, 0.89], other: [0.95, 1.04, 1.08, 0.91] },
+    Eastbound: { am: [1.02, 1.06, 1.02, 0.94], mid: [1.04, 1.09, 1.16, 0.95], pm: [1.04, 1.09, 1.11, 0.94], other: [1.04, 1.04, 1.11, 0.94] }
+};
+const PACE_STRETCH_ENDS = [11, 33, 42, 57];
+
+const phillyClock = () => {
+    const [day, time] = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(' ');
+    const [hours, minutes] = time.split(':').map(Number);
+    return { weekday: !/Sat|Sun/.test(day), minutes: hours * 60 + minutes };
+};
+function paceBand() {
+    const { weekday, minutes } = phillyClock();
+    const hour = minutes / 60;
+    return !weekday ? 'other' : hour >= 6 && hour < 9 ? 'am' : hour >= 9 && hour < 15 ? 'mid' : hour >= 15 && hour < 19 ? 'pm' : 'other';
+}
+
+// The ride from where a car is to a later step of its trip. Trolleys go at their measured speeds. Buses go at
+// the line's average pace, plus the timetable's own minutes for the Frankford Av loop when their trip makes it.
+function rideFromHere(vehicle, step) {
+    const route = routeOf(vehicle);
+    const paces = vehicle.isPCC ? TROLLEY_PACE[vehicle.direction][paceBand()] : null;
+    const trip = vehicle.isPCC ? null : tripOf(vehicle);
+    const down = trip ? route.indexOf(BRANCH_STOP - 1) : -1;
+    const back = trip ? route.lastIndexOf(BRANCH_STOP - 1) : -1;
+    const loopStep = back > down ? (trip.reach[back] - trip.leave[down]) / (back - down) : 0;
+    let minutes = 0;
+    for (let k = Math.floor(vehicle.spot.along); k < step; k++) {
+        const part = Math.min(1, k + 1 - vehicle.spot.along); // the first step is already partly done
+        if (loopStep && k >= down && k < back) { minutes += loopStep * part; continue; }
+        const [low, high] = [route[k], route[k + 1]].sort((a, b) => a - b);
+        const stops = high - low - (low < BRANCH_STOP && high > BRANCH_STOP ? 1 : 0); // the loop is not a stop for it
+        const pace = paces ? paces[PACE_STRETCH_ENDS.findIndex(end => high <= end)] : CONFIG.MINUTES_PER_STOP;
+        minutes += stops * pace * part;
+    }
+    return minutes;
+}
+
+// Minutes of riding to a stop still ahead on this car's own trip, from where it is by GPS.
+// Null when it does not reach the stop.
+function minutesToStop(vehicle, stop) {
+    const count = vehicle.ahead.indexOf(stop);
+    return count < 0 ? null : minutesToStep(vehicle, vehicle.step + count);
+}
+function minutesToStep(vehicle, step) {
+    const ride = rideFromHere(vehicle, step);
+    if (!vehicle.spot.waiting) return ride;
+    // A car waiting at its first stop leaves no earlier than its schedule. Cars leave late and lose more on the
+    // way than the timetable says, so the slower answer is the safer one.
+    return Math.max(minutesToStart(vehicle) + (rideMinutes(vehicle, step) ?? ride), ride);
+}
+
+function minutesToStart(vehicle) {
+    const start = tripOf(vehicle)?.leave[0];
+    if (!Number.isFinite(start)) return 0;
+    const wait = ((start - phillyClock().minutes) % 1440 + 1440) % 1440; // SEPTA's day runs past midnight
+    return wait < 720 ? wait : 0; // already past its start: it can go any moment
+}
+
 // Same, for a trolley that must reach the end of the line and come back.
 function minutesForLoop(stops) {
     return Math.round(stops * CONFIG.MINUTES_PER_STOP + CONFIG.TURNAROUND_MINUTES);
@@ -5365,6 +5511,10 @@ async function getTrolleysForPickup(pickupName, trolleys) {
         }
         console.log('  Stops to pickup:', stopsToPickup, '(pickup index:', pickupIndex, ', current index:', currentIndex, ')');
 
+        // A trip that never stops there: it ends first. Westbound cars pick up for Lancaster Av at 49th St.
+        const ride = trolley.spot ? minutesToStop(trolley, boardingStop(pickupIndex, trolley.direction)) : null;
+        if (trolley.spot && ride === null && stopsToPickup > 1) continue;
+
         // Only include trolleys approaching the pickup or at the pickup (not past it)
         if (stopsToPickup >= 0) {
             // Try to get real ETA from schedule + late offset
@@ -5374,19 +5524,22 @@ async function getTrolleysForPickup(pickupName, trolleys) {
             let scheduledTime = null;
             let isRealTime = false;
 
+            const base = ride ?? stopsToPickup * CONFIG.MINUTES_PER_STOP;
+            const trip = trolley.isPCC ? tripOf(trolley) : null;
+            if (realETA && trip?.loopMinutes && trolley.step <= trip.loopAfter && trolley.step + trolley.ahead.indexOf(boardingStop(pickupIndex, trolley.direction)) > trip.loopAfter) {
+                realETA.etaMinutes = Math.max(0, realETA.etaMinutes - trip.loopMinutes); // that timetable includes a loop trolleys skip
+            }
             if (realETA) {
-                // Halfway between its own schedule and the measured pace: closer than either alone
-                // (typical miss 1.8 min against 2.5, over 1,413 trolley records to 2026-12-22)
-                // A car still waiting at its first stop leaves on its schedule, never early.
-                etaToPickup = trolley.spot?.waiting
-                    ? realETA.etaMinutes - Math.min(0, realETA.lateMinutes)
-                    : Math.round((realETA.etaMinutes + minutesForStops(stopsToPickup)) / 2);
+                // Halfway between SEPTA's schedule plus lateness and the ride from the car's own GPS position:
+                // closer than either alone (see SESSION_LOG.md, 2026-12-22 and 2026-12-23). A car still waiting
+                // at its first stop has its whole ride ahead, so only the ride counts.
+                etaToPickup = Math.round(trolley.spot?.waiting ? base : (realETA.etaMinutes + base) / 2);
                 scheduledTime = realETA.scheduledTime;
                 isRealTime = true;
                 console.log('  ADDING with REAL ETA:', etaToPickup, 'min (scheduled:', formatTime(scheduledTime), ', late:', trolley.late, 'min)');
             } else {
-                etaToPickup = minutesForStops(stopsToPickup);
-                console.log('  ADDING with measured pace:', etaToPickup, 'min for', stopsToPickup, 'stops');
+                etaToPickup = Math.round(base);
+                console.log('  ADDING with the ride alone:', etaToPickup, 'min for', stopsToPickup, 'stops');
             }
 
             results.push({
@@ -5751,57 +5904,40 @@ function initIntroToggle() {
 }
 
 // Minutes until the next vehicle at any stop on the line, in each direction.
-// The three transfer stops have SEPTA's own times (getTrolleysForPickup); the stops between them
-// follow the measured pace, shifted to meet those times, so minutes always climb along the line.
+// The three transfer stops use SEPTA's own times too (getTrolleysForPickup); the stops between them follow
+// the car's own timetable, shifted to meet those times, so minutes always climb along the trip.
 async function nextArrivalsAlongLine(vehicles) {
     const known = new Map(vehicles.map(v => [v.vehicle, []]));
-    const lookups = Object.keys(G_TRANSFER_POINTS).map(async (name) => {
+    const lookups = Object.entries(G_TRANSFER_POINTS).map(async ([name, { stopIndex }]) => {
         for (const t of await getTrolleysForPickup(name, vehicles)) {
-            if (!t.needsLoop) known.get(t.vehicle)?.push({ stops: t.stopsToPickup, shift: t.etaToPickup - minutesForStops(t.stopsToPickup) });
+            if (t.needsLoop || !t.spot) continue;
+            const stop = boardingStop(stopIndex, t.direction);
+            known.get(t.vehicle)?.push({ count: t.ahead.indexOf(stop), shift: t.etaToPickup - minutesToStop(t, stop) });
         }
     });
-    // A slow schedule never holds up the line: after 4 seconds the measured pace is used alone.
+    // A slow schedule never holds up the line: after 4 seconds the ride is used alone.
     await Promise.race([Promise.all(lookups), new Promise(done => setTimeout(done, 4000))]);
 
-    const runs = vehicles.map(v => {
-        if (!v.spot) return null;
-        const at = v.spot.next;
-        const points = [{ stops: 0, shift: 0 }, ...known.get(v.vehicle).sort((a, b) => a.stops - b.stops)];
-        if (v.spot.waiting && points[1]) points[0].shift = points[1].shift; // the wait comes before the first stop
-        const direct = [];
-        const ahead = Math.max(0, v.direction === 'Westbound' ? at - v.endsAt : v.endsAt - at);
-        for (let stops = 0; stops <= ahead; stops++) {
-            const after = points.findIndex(p => p.stops >= stops);
+    const runs = vehicles.filter(v => v.spot).map(v => {
+        const points = [{ count: 0, shift: 0 }, ...known.get(v.vehicle).filter(p => p.count > 0).sort((a, b) => a.count - b.count)];
+        const minutes = new Map();
+        let latest = 0;
+        v.ahead.forEach((stop, count) => {
+            const after = points.findIndex(p => p.count >= count);
             const b = points[after < 0 ? points.length - 1 : after];
             const a = points[Math.max(0, (after < 0 ? points.length : after) - 1)];
-            const part = b.stops > a.stops ? Math.min(1, (stops - a.stops) / (b.stops - a.stops)) : 1;
-            const minutes = Math.round(minutesForStops(stops) + a.shift + (b.shift - a.shift) * part);
-            direct.push(Math.max(minutes, direct[stops - 1] ?? 0));
-        }
-        return { direction: v.direction, at, direct };
-    }).filter(Boolean);
+            const part = b.count > a.count ? Math.min(1, (count - a.count) / (b.count - a.count)) : 1;
+            latest = Math.max(latest, Math.round(minutesToStep(v, v.step + count) + a.shift + (b.shift - a.shift) * part));
+            if (!minutes.has(stop)) minutes.set(stop, latest); // the first time it gets there
+        });
+        return { direction: v.direction, minutes };
+    });
 
     return (stop, direction) => {
         // Only what is on its way there now. One that has passed may turn around or may go home.
-        const coming = runs.filter(run => run.direction === direction)
-            .map(run => run.direct[direction === 'Westbound' ? run.at - stop : stop - run.at])
-            .filter(minutes => minutes !== undefined);
+        const coming = runs.filter(run => run.direction === direction && run.minutes.has(stop)).map(run => run.minutes.get(stop));
         return coming.length ? Math.min(...coming) : null;
     };
-}
-
-// How many stops until this car reaches a stop: 1 is its next stop, 0 is there now.
-// Counted on the car's own trip. Nothing once it has passed, or when its trip never stops there.
-function stopsUntil(vehicle, stop) {
-    const step = vehicle.ahead.indexOf(stop);
-    return step < 0 ? null : step + (vehicle.spot.at ? 0 : 1);
-}
-
-// Where to stand for a direction. Four stops serve one direction only: the other side boards at the closest stop.
-const servesStop = (stop, direction) => stop === BRANCH_STOP || USUAL_ROUTE[direction].includes(stop);
-function boardingStop(stop, direction) {
-    if (stop < 0 || servesStop(stop, direction)) return stop;
-    return USUAL_ROUTE[direction].reduce((best, other) => Math.abs(STOP_LNG[other] - STOP_LNG[stop]) < Math.abs(STOP_LNG[best] - STOP_LNG[stop]) ? other : best);
 }
 
 // The next car to reach a stop in one direction.
@@ -5885,7 +6021,8 @@ function drawMyBar() {
         const stop = boardingStop(chosenStop, direction);
         const found = nextCarTo(stop, direction, vehicles);
         const minutes = found && lastMinutes ? lastMinutes(stop, direction) : null;
-        const time = !found?.stops || minutes == null ? '' : minutes <= 0 ? ' (now)' : ` (~${minutes}m)`;
+        // No time for one that has not left the end of the line yet: nobody knows when it will.
+        const time = !found?.stops ? '' : found.vehicle.spot.waiting ? ' (waiting)' : minutes == null ? '' : minutes <= 0 ? ' (now)' : ` (~${minutes}m)`;
         const away = !found ? 'None' : !found.stops ? 'Here Now' : `${found.stops} ${found.stops === 1 ? 'stop' : 'stops'}`;
         const bell = IS_NATIVE && alertsWanted() && alertFor(direction, stop) ? BELL : '';
         const board = stop === chosenStop ? '' : `<small>at ${plainStopName(stop)}</small>`;

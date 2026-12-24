@@ -103,6 +103,9 @@ export const handler = async (event) => {
                     alertVehicles.push({
                         vehicle_id: label,
                         direction: getDirection(vehicle.destination),
+                        destination: vehicle.destination,
+                        lat: vehicle.lat,
+                        lng: vehicle.lng,
                         next_stop_id: vehicle.next_stop_id,
                         trip: vehicle.trip
                     });

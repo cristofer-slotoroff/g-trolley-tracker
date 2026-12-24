@@ -2,6 +2,22 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 13, arrival times rebuilt and white buses (branch `new-first-screen`, not live, not on main)
+
+Cris: "the purpose of this app is to be clear and accurate so all of this means nothing if this isn't bulletproof." On the buses: white with blue and orange-red trim, no logos. On the loop: "Don't the detours only apply to buses?" He was right.
+
+- The December 22 fixes are all still in. They are also on the live website already (went live December 22, about 6 PM). The iPhone app does not have them.
+- Loop: SEPTA's timetable sends about half of all G1 trips down Frankford Av to Frankford-Delaware and back. Trolleys do not do it: 0 of 925 trolley passes in 60 days of GPS. Buses do, on at least 24 to 30%. Trolley trips now drop the loop and its minutes. Bus trips keep both.
+- Trolley speeds: `TROLLEY_PACE`, by direction, stretch and time of day. Learned from Jul 15 to Oct 24, then tested blind on Oct 24 to Dec 23 (15,219 predictions, 2,799 real arrivals). Against the live site: typical miss 1.29 min (was 1.57); came 2+ min before promised 9% (was 11%); for trolleys running early 7% (was 30%). Weakest: over 20 min away, 37% within 2 min. The scores come from a copy of the method run on the tracker's records, not from the app itself.
+- The time shown is halfway between SEPTA's schedule plus lateness and the ride from the car's GPS spot.
+- A car waiting at the end of the line shows "waiting", not minutes. No method could predict when it leaves (best: a third within 2 min).
+- Buses: average pace plus the timetable's loop minutes. OPEN: on a 12-minute live recording (8 buses, 883 predictions) this was a little worse than the live site: 89% within 2 min against 91%, and for stops 8+ min off 37% came 2+ min early against 22%. It was better through the loop (65% against 28%). Buses run faster than trolleys and need their own speeds. The Mac mini session is measuring them from history with the same blind test.
+- Stop alerts use the car's GPS and its own trip, and ignore cars in the yard. So do the widget and the first-trolley alert.
+- `netlify/lib/position.js` is made from `app.js` by `scripts/sync-g-stops.py`. Run it after any change to the shared block.
+- Bus: `bus-front.svg` redrawn, same size as the trolley. RULE CHANGE on his word: SEPTA-like bus colors are fine. Logos never.
+- Checked: 116 of 116 stop counts match SEPTA's own trip lists; 129,360 rides with none missing or going backwards; page and server place 7 of 7 live cars the same; 7 of 7 alert cases and 4 of 4 first-trolley cases; Directions, 112 stations, no missing route, the same 4 known false alarms; iPhone 17 Pro simulator. No real alert has been sent from this version.
+- Picture, from the simulator, with trolleys replayed from the morning of 2026-12-22: `docs/new-look-draft/first-screen-draft-13.png`.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 12, the middle of the bar (branch `new-first-screen`, not live, not on main)
 
 Cris on version 11: "can you fix the formatting in the central my stop box? it looks iffy in what is otherwise really good looking and well organized".
@@ -135,7 +151,7 @@ Cris on version 2: "I like the better visualization of all of the vehicles on th
 - Direction: gold is always westbound and runs up the left, green is always eastbound and runs down the right. Heads stay in view while the line scrolls. Each vehicle carries its direction's color and arrow.
 - Your Stop picker is the first thing under the header, on the website and in the app. It lists all 58 stops, shows the next one each way right there, and marks the stop on the line. Saved on the phone as `pcc_chosen_stop`.
 - Art: Cris's own flat trolley (`Graphics/trolley-front.png`, cut from his logo; the app icon on the line). The two buses with the SEPTA logo are deleted and replaced by a plain bus (`bus-front.svg`, `bus-tile.svg`), and `native/build-www.sh` copies the new files.
-- HARD RULE, same as NJ Rides since 2026-08-26: no transit agency logo or paint scheme ships, website or app. SEPTA bars its marks from commercial use. Names in plain text and line letters and colors stay. This replaces item 9 in `docs/APP-STORE-PLAN.md` ("judged low risk"). Apple's one rejection of this app (guideline 2.1) asked for information; it was not about SEPTA.
+- HARD RULE, same as NJ Rides since 2026-08-26: no transit agency logo ships, website or app. (Bus colors allowed on Cris's word, 2026-12-23.) SEPTA bars its marks from commercial use. Names in plain text and line letters and colors stay. This replaces item 9 in `docs/APP-STORE-PLAN.md` ("judged low risk"). Apple's one rejection of this app (guideline 2.1) asked for information; it was not about SEPTA.
 - Picture: `docs/new-look-draft/first-screen-draft-3.png` (trolleys replayed from 9:00 AM on 2026-12-22; none were out that evening).
 
 ### Checked on version 3

@@ -2,6 +2,8 @@
 // GET -> { updatedAt, pccCount, busCount, vehicles: [{ id, direction, destination, lateMinutes }] }
 // Reads SEPTA's live G1 vehicle feed and keeps only what the widget shows. Cached for 60 seconds.
 
+import { inYard } from '../lib/position.js';
+
 // PCC cars have 4-digit IDs starting with "23" (same rule as app.js and pcc-tracker.js).
 function isPCCTrolley(label) {
     return !!label && label.startsWith('23') && label.length === 4;
@@ -34,6 +36,7 @@ export const handler = async () => {
         for (const v of list) {
             const label = String(v.label || v.VehicleID || '');
             if (!label || label === 'None' || label === '0' || label.includes('schedBased')) continue;
+            if (inYard(Number(v.lat), Number(v.lng))) continue; // parked near 59th St, not out on the line
             if (isPCCTrolley(label)) {
                 vehicles.push({
                     id: label,
