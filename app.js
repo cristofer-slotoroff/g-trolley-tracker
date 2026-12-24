@@ -15,7 +15,7 @@ const CONFIG = {
     API_BASE: `${FUNCTIONS_BASE}/septa-proxy`,
     REFRESH_INTERVAL: 60000,
     // The line's average, measured from the tracker's own records, 45 days to 2026-12-22 (was a 1.5 guess, which
-    // ran 9 min late). Trolleys use TROLLEY_PACE, by stretch and time of day; this is what is left when nothing better is known.
+    // ran 9 min late). Arrival times use TROLLEY_PACE and BUS_PACE, by stretch and time of day; this is what is left when nothing better is known.
     MINUTES_PER_STOP: 1.07,
     TURNAROUND_MINUTES: 10,
     ESTIMATED_HEADWAY: 15
@@ -4953,6 +4953,14 @@ const TROLLEY_PACE = {
     Westbound: { am: [0.95, 1.16, 1.11, 0.98], mid: [0.95, 1.08, 1.12, 0.91], pm: [0.95, 1.19, 1.10, 0.89], other: [0.95, 1.04, 1.08, 0.91] },
     Eastbound: { am: [1.02, 1.06, 1.02, 0.94], mid: [1.04, 1.09, 1.16, 0.95], pm: [1.04, 1.09, 1.11, 0.94], other: [1.04, 1.04, 1.11, 0.94] }
 };
+// Buses, measured the same way: 63,809 reads to learn from, then a blind test on 46,722 predictions for 10,741
+// real arrivals. Typical miss 1.1 min (1.4 at one average pace), and a bus comes 2+ min early 14% (27%).
+const BUS_PACE = {
+    Westbound: { am: [0.87, 0.97, 1.06, 0.88], mid: [0.90, 1.00, 1.10, 0.83], pm: [0.94, 1.04, 1.11, 0.82], eve: [0.78, 0.77, 0.88, 0.80], wknd: [0.84, 0.90, 0.98, 0.82] },
+    Eastbound: { am: [0.93, 0.99, 1.04, 0.88], mid: [0.94, 0.98, 1.17, 0.88], pm: [0.96, 1.08, 1.22, 0.98], eve: [0.79, 0.76, 0.86, 0.86], wknd: [0.86, 0.88, 1.00, 0.84] }
+};
+// What the trip down Frankford Av and back adds to a bus, by GPS. (The timetable allows about 3.7 and 2.9.)
+const LOOP_MINUTES = { Westbound: 2.8, Eastbound: 4.6 };
 const PACE_STRETCH_ENDS = [11, 33, 42, 57];
 
 const phillyClock = () => {
@@ -4963,26 +4971,26 @@ const phillyClock = () => {
 function paceBand() {
     const { weekday, minutes } = phillyClock();
     const hour = minutes / 60;
-    return !weekday ? 'other' : hour >= 6 && hour < 9 ? 'am' : hour >= 9 && hour < 15 ? 'mid' : hour >= 15 && hour < 19 ? 'pm' : 'other';
+    return !weekday ? 'wknd' : hour >= 6 && hour < 9 ? 'am' : hour >= 9 && hour < 15 ? 'mid' : hour >= 15 && hour < 19 ? 'pm' : 'eve';
 }
 
-// The ride from where a car is to a later step of its trip. Trolleys go at their measured speeds. Buses go at
-// the line's average pace, plus the timetable's own minutes for the Frankford Av loop when their trip makes it.
+// The ride from where a car is to a later step of its trip. Trolleys and buses each go at their own
+// measured speeds. A bus whose trip makes the Frankford Av loop gets the loop's minutes too.
 function rideFromHere(vehicle, step) {
     const route = routeOf(vehicle);
-    const paces = vehicle.isPCC ? TROLLEY_PACE[vehicle.direction][paceBand()] : null;
+    const table = (vehicle.isPCC ? TROLLEY_PACE : BUS_PACE)[vehicle.direction];
+    const paces = table[paceBand()] || table.other; // trolleys share one set for evenings and weekends
     const trip = vehicle.isPCC ? null : tripOf(vehicle);
     const down = trip ? route.indexOf(BRANCH_STOP - 1) : -1;
     const back = trip ? route.lastIndexOf(BRANCH_STOP - 1) : -1;
-    const loopStep = back > down ? (trip.reach[back] - trip.leave[down]) / (back - down) : 0;
+    const loopStep = back > down ? LOOP_MINUTES[vehicle.direction] / (back - down) : 0;
     let minutes = 0;
     for (let k = Math.floor(vehicle.spot.along); k < step; k++) {
         const part = Math.min(1, k + 1 - vehicle.spot.along); // the first step is already partly done
         if (loopStep && k >= down && k < back) { minutes += loopStep * part; continue; }
         const [low, high] = [route[k], route[k + 1]].sort((a, b) => a - b);
         const stops = high - low - (low < BRANCH_STOP && high > BRANCH_STOP ? 1 : 0); // the loop is not a stop for it
-        const pace = paces ? paces[PACE_STRETCH_ENDS.findIndex(end => high <= end)] : CONFIG.MINUTES_PER_STOP;
-        minutes += stops * pace * part;
+        minutes += stops * paces[PACE_STRETCH_ENDS.findIndex(end => high <= end)] * part;
     }
     return minutes;
 }
