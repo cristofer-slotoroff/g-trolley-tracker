@@ -9,6 +9,8 @@ Cris, asked "Want me to publish the new website now?": "Yes, publish it".
 - All four screens, the new arrival times, Directions on real stations and live cars, the honest trip count, and the alert and widget fixes go live together. `new-first-screen` is now `main`.
 - The way back: publish `cc62c42` again, the site as it was before tonight. The database changes have their own way back, `supabase/undo-trip-count-2026-12-23.sql`.
 - The iPhone app is unchanged until its own update. Its alerts come from this server, so they use the new stop rules from now on.
+- Checked live: every page file matches what was published; all four screens at 402 and 1200 px, no errors; Dec 22's day page now agrees with the database (41 trips); five Analytics loads at once take 0.15 seconds; the tracker recorded its 10:05 PM run on the new code.
+- Then Cris: "when buses are riding, it still has a trolley pole on it at the top of the page... keep it a trolley". The top picture is always the trolley now. It stands still while none are out. Buses keep their own picture on the line.
 - Still to do: watch the first trolleys of the morning on the live site (the new screens have only seen a replay). Regenerate `septa_lines.js` on a weekday morning for the Chester Av line's far stops. Then the iPhone update: new App Store profiles are needed, and his app blurb still says 'Tap "See Trolley Analytics"' though that is now the Analytics tab (his words; ask him).
 
 ## 2026-12-23 (night, laptop): DRAFT Fellow Trackers, version 1: all four screens drawn (branch `new-first-screen`, not live, not on main)

@@ -1197,12 +1197,9 @@ function renderHero(pccCount) {
     } else {
         el.innerHTML = `<span class="hero-number">${pccCount}</span>${words(pccCount === 1 ? 'Trolley' : 'Trolleys', when)}`;
     }
-    // A bus takes the trolley's place in the picture when only buses are out.
     document.getElementById('mini-count').textContent = feedState.kind === 'none' ? '' : pccCount;
-    const art = document.getElementById('hero-art');
+    // Always the trolley, never a bus: it hangs from the wire. It stands still while none are out. (Cris, 2026-12-23.)
     document.getElementById('hero')?.classList.toggle('rolling', feedState.kind === 'live' && pccCount > 0);
-    const src = VEHICLE_ART[feedState.kind !== 'none' && pccCount === 0 && trolleyData.length > 0 ? 'bus' : 'pcc'];
-    if (art && art.getAttribute('src') !== src) art.src = src;
 }
 
 function renderNowMessage(pccCount, hasBuses) {
