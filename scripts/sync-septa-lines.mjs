@@ -21,7 +21,7 @@ const old = fs.existsSync(FILE) ? new Function(`${fs.readFileSync(FILE, 'utf8')}
 // ---- Subway, El and trolley lines ----
 const ROUTES = ['B1', 'B3', 'L1', 'M1', 'D1', 'D2', 'T1', 'T2', 'T3', 'T4', 'T5'];
 const NAMES = { 'NRG Station': 'NRG', '69th St TC West Trolley Platform': '69th St Transit Center', 'Drexel Station at 30th St': '30th St' };
-const plain = (name) => { const n = name.replace(/ - (B1|B2 & B3|FS|NS|MBNS|MBFS)$/, '').trim(); return NAMES[n] || n; };
+const plain = (name) => { const n = name.replace(/ - (B1|B2 & B3|FS|NS|MBNS|MBFS)$/, '').trim(); return (NAMES[n] || n).replace('Transit Center', 'TC'); };
 const minutes = (time) => time.split(':').reduce((sum, part) => sum * 60 + Number(part), 0) / 60;
 const runs = [];
 await Promise.all(ROUTES.map(async (route) => {

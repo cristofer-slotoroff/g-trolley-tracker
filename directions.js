@@ -115,27 +115,55 @@ function waysFrom(stops, walk = 0) {
 
 // ---------- Train times ----------
 
-const boardCache = new Map();
-// Departures from one stop: { ok, times: { B1: [Date, ...] } }. Kept for a minute.
-async function departuresAt(stopId) {
-    const kept = boardCache.get(stopId);
-    if (kept && Date.now() - kept.at < 60000) return kept.answer;
-    const answer = (async () => {
-        try {
-            const response = await appFetch(`${CONFIG.API_BASE}?type=schedule&stop_id=${stopId}`);
-            if (!response.ok) return { ok: false, times: {} };
-            const times = {};
-            for (const [route, trips] of Object.entries(await response.json())) {
-                if (Array.isArray(trips)) times[route] = trips.map(trip => parseScheduleTime(trip.DateCalender)).filter(Boolean).sort((a, b) => a - b);
-            }
-            return { ok: true, times };
-        } catch { return { ok: false, times: {} }; }
-    })();
-    boardCache.set(stopId, { at: Date.now(), answer });
+// One answer for each address, shared by every trip that asks, and kept for a while.
+const kept = new Map();
+function ask(query, seconds, read) {
+    const old = kept.get(query);
+    if (old && Date.now() - old.at < seconds * 1000) return old.answer;
+    const answer = appFetch(`${CONFIG.API_BASE}?${query}`).then(response => (response.ok ? response.json() : null)).then(data => data && read(data)).catch(() => null);
+    kept.set(query, { at: Date.now(), answer });
     return answer;
 }
+// Scheduled departures from one stop: { B1: [{ time, trip }] }, or null when SEPTA does not answer.
+const scheduleAt = (stopId) => ask(`type=schedule&stop_id=${stopId}`, 60, (data) => Object.fromEntries(Object.entries(data).filter(([, rows]) => Array.isArray(rows))
+    .map(([route, rows]) => [route, rows.map(row => ({ time: parseScheduleTime(row.DateCalender), trip: String(row.trip_id) })).filter(row => row.time)])));
+// Trips on a line right now, with the car's number and lateness when it is tracked. All lines but the B and the L are.
+const runningOn = (route) => ask(`type=running&route=${route}`, 25, (data) => data.trips);
+// One trip's stops and scheduled times.
+const stopsOf = (trip) => ask(`type=trips&ids=${trip}`, 600, (data) => data.trips[trip] || []);
 
-// The next train for a ride at or after a time: { leave, arrive, route, toward, about }. Null when none runs.
+// "20:58:00" on SEPTA's clock, which runs past 24:00 after midnight: the nearest such moment to now.
+function clockTime(text) {
+    const [hours, minutes, seconds] = text.split(':').map(Number);
+    const days = [-1, 0, 1].map(day => { const time = new Date(); time.setDate(time.getDate() + day); time.setHours(hours, minutes, seconds, 0); return time; });
+    return days.sort((a, b) => Math.abs(a - Date.now()) - Math.abs(b - Date.now()))[0];
+}
+const later = (time, minutes) => new Date(time.getTime() + minutes * 60000);
+
+// Departures of one line, one way, from one stop: [{ time, car, late }], soonest first. Null when SEPTA does not answer.
+// A tracked car counts at its real time, even after its scheduled one has gone by. Canceled trips are left out.
+async function departuresOf(run, stopId) {
+    const [schedule, running] = await Promise.all([scheduleAt(stopId), runningOn(run.route)]);
+    if (!schedule) return null;
+    const trips = running || {};
+    const listed = new Set();
+    const out = [];
+    for (const { time, trip } of schedule[run.route] || []) {
+        listed.add(trip);
+        const now = trips[trip];
+        if (now?.canceled) continue;
+        out.push(now?.car ? { time: later(time, now.late), car: now.car, late: now.late } : { time });
+    }
+    await Promise.all(Object.entries(trips).filter(([trip, now]) => now.car && !now.canceled && now.way === run.way && !listed.has(trip)).map(async ([trip, now]) => {
+        const stops = await stopsOf(trip) || [];
+        const here = stops.findIndex(stop => stop[0] === stopId);
+        if (here < 0 || here < stops.findIndex(stop => stop[0] === now.next)) return; // it has passed
+        out.push({ time: later(clockTime(stops[here][1]), now.late), car: now.car, late: now.late });
+    }));
+    return out.sort((a, b) => a.time - b.time);
+}
+
+// The next train for a ride at or after a time: { leave, arrive, route, toward, about, car, late }. Null when none runs.
 async function nextTrain(ride, after) {
     let best = null;
     for (const run of SEPTA_LINES.runs) {
@@ -143,24 +171,19 @@ async function nextTrain(ride, after) {
         const on = run.stops.findIndex(stop => stop[1] === ride.from);
         const off = run.stops.findIndex((stop, i) => i > on && stop[1] === ride.to);
         if (on < 0 || off < 0) continue;
-        const minutes = run.stops[off][2] - run.stops[on][2];
-        const board = await departuresAt(run.stops[on][0]);
-        const times = board.times[run.route] || [];
-        let leave = times.find(time => time >= after);
-        let about = false;
-        if (!leave && !board.ok) { // no answer: a usual wait, and the page says "about"
-            leave = new Date(after.getTime() + USUAL_GAP[ride.letter] * 60000);
-            about = true;
-        } else if (!leave && times.length > 1) { // SEPTA lists the next few only, so carry the gap on
-            const last = times[times.length - 1];
-            const gap = Math.max(4, (last - times[0]) / (times.length - 1) / 60000);
+        const board = await departuresOf(run, run.stops[on][0]);
+        let train = board?.find(departure => departure.time >= after);
+        if (!train && !board) { // no answer: a usual wait, and the page says "about"
+            train = { time: later(after, USUAL_GAP[ride.letter]), about: true };
+        } else if (!train && board.length > 1) { // SEPTA lists the next few only, so carry the gap on
+            const last = board[board.length - 1].time;
+            const gap = Math.max(4, (last - board[0].time) / (board.length - 1) / 60000);
             if (gap > 70) continue;
-            leave = new Date(last.getTime() + Math.ceil((after - last) / 60000 / gap) * gap * 60000);
-            about = true;
+            train = { time: later(last, Math.ceil((after - last) / 60000 / gap) * gap), about: true };
         }
-        if (!leave || leave - after > 90 * 60000) continue;
-        const arrive = new Date(leave.getTime() + minutes * 60000);
-        if (!best || arrive < best.arrive) best = { leave, arrive, route: run.route, toward: run.stops[run.stops.length - 1][1], about };
+        if (!train || train.time - after > 90 * 60000) continue;
+        const arrive = later(train.time, run.stops[off][2] - run.stops[on][2]);
+        if (!best || arrive < best.arrive) best = { leave: train.time, arrive, route: run.route, toward: run.stops[run.stops.length - 1][1], about: !!train.about, car: train.car, late: Math.round(train.late || 0) };
     }
     return best;
 }
@@ -183,7 +206,7 @@ async function railTrains(from, to) {
         return (Array.isArray(trains) ? trains : []).filter(t => t.isdirect === 'true').map(t => {
             const late = parseInt(t.orig_delay, 10) || 0;
             const shift = (time) => time && new Date(time.getTime() + late * 60000);
-            return { leave: shift(railTime(t.orig_departure_time)), arrive: shift(railTime(t.orig_arrival_time)), late, train: t.orig_train };
+            return { leave: shift(railTime(t.orig_departure_time)), arrive: shift(railTime(t.orig_arrival_time)), late, car: t.orig_train };
         }).filter(t => t.leave && t.arrive && t.leave > new Date(Date.now() - 60000));
     } catch { return []; }
 }
@@ -307,7 +330,7 @@ let rideView = null;
 
 function loadRideChoice() {
     let line = null, station = null;
-    try { line = localStorage.getItem(RIDE_KEYS.line); station = localStorage.getItem(RIDE_KEYS.station); } catch { /* private mode */ }
+    try { line = localStorage.getItem(RIDE_KEYS.line); station = localStorage.getItem(RIDE_KEYS.station)?.replace('Transit Center', 'TC'); } catch { /* private mode */ }
     const found = RIDE_LINES.find(l => l.id === line);
     if (found && stationsOf(found).includes(station)) { rideLine = found; rideStation = station; }
 }
@@ -329,6 +352,13 @@ function setRideFrom(lineId, station) {
     updateConnections();
 }
 
+// Live, with how it is doing, or only the timetable. SEPTA does not track the B or the L.
+function trainStatus({ letter, car, late, about }) {
+    if (!car) return `<small>${about ? 'Estimated' : 'Scheduled'}</small>`;
+    return `<small class="live">Live: ${letter === 'RR' ? 'Train ' : ''}#${car}, ${late > 0 ? `${late}&nbsp;min&nbsp;late` : late < 0 ? `${-late}&nbsp;min&nbsp;early` : 'on&nbsp;time'}</small>`;
+}
+// A station's name stays on one line. The long ones may split on the narrowest phones only.
+const whole = (name) => (name.length > 24 ? name : name.length > 18 ? `<bdi>${name}</bdi>` : name.replace(/ /g, '&nbsp;'));
 const clock = (time) => formatTime(time).replace(' ', '&nbsp;');
 // "Broad & Girard": where to stand, the way people say it.
 const cornerOf = (stop) => `${plainStopName(stop).replace(/ (St|Av)$/, '')}&nbsp;&amp;&nbsp;Girard`; // never split over two lines
@@ -339,19 +369,20 @@ function rideSteps({ trip, stop, spare, tight }) {
     const steps = [];
     const place = cornerOf(stop ?? trip.catch);
     const close = !tight ? '' : `<em>${spare ? `Only ${spare} min to spare` : 'No time to spare'}</em>`;
-    if (trip.rides[0]?.walk) steps.push(['walk', clock(new Date(trip.rides[0].leave - trip.rides[0].walk * 60000)), `Walk ${trip.rides[0].walk} min to the ${nameOfLine(trip.rides[0])}`, `From ${rideStation}`]);
+    // Says which station only when its name differs from the one the rider is standing in.
+    const walkTo = (ride, here) => `Walk ${ride.walk} min to the&nbsp;${nameOfLine(ride)}${ride.from === here ? '' : ` at ${whole(ride.from)}`}`;
+    if (trip.rides[0]?.walk) steps.push(['walk', clock(later(trip.rides[0].leave, -trip.rides[0].walk)), walkTo(trip.rides[0], rideStation)]);
     trip.rides.forEach((ride, i) => {
         const about = ride.about ? '~' : '';
-        const rail = ride.letter === 'RR';
         steps.push([`line-${ride.letter}`, about + clock(ride.leave),
-            rail ? `Take Train #${ride.train} to ${ride.to}` : `Take the <i class="line-tag">${nameOfLine(ride)}</i> toward ${ride.toward}`,
-            `From ${ride.from}${ride.late ? `, ${ride.late} min late` : ''}`]);
+            ride.letter === 'RR' ? 'Take the train' : `Take the <i class="line-tag">${nameOfLine(ride)}</i>`,
+            ride.letter === 'RR' ? `${whole(ride.line)}&nbsp;Line` : `Toward ${whole(ride.toward)}`, trainStatus(ride)]);
         const next = trip.rides[i + 1];
-        steps.push(['walk', about + clock(ride.arrive), `Get off at ${ride.to}`, next ? `Walk ${next.walk} min to the ${nameOfLine(next)}` : `Walk ${trip.walk} min to ${place}${close}`]);
+        steps.push(['walk', about + clock(ride.arrive), `Get&nbsp;off&nbsp;at ${whole(ride.to)}`, next ? walkTo(next, ride.to) : `Walk ${trip.walk} min to ${place}`, next ? '' : close]);
     });
-    if (!trip.rides.length) steps.push(['walk', 'Now', `Walk ${trip.walk} min to ${place}`, `From ${rideStation}${close}`]);
-    return steps.map(([look, time, order, detail], i) =>
-        `<li class="ride-row ${look}"><time>${time}</time><i class="ride-dot">${i + 1}</i><p><b>${order}</b><span>${detail}</span></p></li>`).join('');
+    if (!trip.rides.length) steps.push(['walk', 'Now', `Walk ${trip.walk} min to ${place}`, '', close]);
+    return steps.map(([look, time, order, detail, more], i) =>
+        `<li class="ride-row ${look}"><time>${time}</time><i class="ride-dot">${i + 1}</i><p><b>${order}</b>${detail ? `<span>${detail}</span>` : ''}${more || ''}</p></li>`).join('');
 }
 
 // The last line of every option: the trolley itself, gold for westbound and green for eastbound.
@@ -360,9 +391,9 @@ function rideCatch({ car, direction, stop, time, turning, trip, spare, minutes }
     const art = car.isPCC ? (west ? VEHICLE_ART.pccOnYellow : VEHICLE_ART.pcc) : VEHICLE_ART.bus;
     const about = turning || car.spot.waiting;
     const kind = car.isPCC ? 'Trolley' : 'Bus';
-    const way = `${west ? '&#9664; WB' : 'EB &#9654;'} #${car.vehicle}`;
+    const way = west ? '&#9664; WB' : 'EB &#9654;';
     const wait = trip ? (spare ? `Wait ${about ? 'about ' : ''}${spare} min` : 'No wait') : `In ${about ? 'about ' : ''}${minutes} min`;
-    return `<li class="ride-car ${west ? 'west' : 'east'}"><time>${about ? '~' : ''}${clock(time)}</time><img src="${art}" alt=""><p>${trip ? `<b>Catch ${kind} at ${cornerOf(stop)}</b><small>${way}</small><small>${wait}</small>` : `<b>${way}</b><small>${wait}</small>`}</p></li>`;
+    return `<li class="ride-car ${west ? 'west' : 'east'}"><time>${about ? '~' : ''}${clock(time)}</time><img src="${art}" alt=""><p>${trip ? `<b>Catch ${kind} #${car.vehicle}</b><span>${way} at ${cornerOf(stop)}</span>` : `<b>${way} #${car.vehicle}</b>`}<span>${wait}</span></p></li>`;
 }
 
 const rideTile = (title, body) => `<section class="now-card"><h2 class="tile-head">${title}</h2>${body}</section>`;
@@ -381,7 +412,7 @@ function drawRides() {
     } else if (options.length) {
         options.forEach((option, i) => tiles.push(rideTile(`Option ${i + 1}`, `<ol class="ride-list">${rideSteps(option)}${rideCatch(option)}</ol>`)));
     } else if (way) {
-        tiles.push(rideTile('The Way to the G Line', `<ol class="ride-list">${rideSteps({ trip: way })}<li class="ride-car none"><time>${clock(way.reach)}</time><i></i><p><b>Wait at ${cornerOf(way.catch)}</b><small>Check here again on the way for your trolley.</small></p></li></ol>`));
+        tiles.push(rideTile('The Way to the G Line', `<ol class="ride-list">${rideSteps({ trip: way })}<li class="ride-car none"><time>${clock(way.reach)}</time><i></i><p><b>Wait at ${cornerOf(way.catch)}</b><span>Check again on the way for your trolley.</span></p></li></ol>`));
     }
     document.getElementById('ride-card').innerHTML = tiles.join('');
     document.getElementById('ride-card').hidden = false;

@@ -2,6 +2,19 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT Directions, version 3 (branch `new-first-screen`, not live, not on main)
+
+Cris on version 2: "yep, much better. one big issue though: the B and the L are the only two lines that do not have real time vehicle tracking and it looks like this has dropped from the other lines. the general format works, just make sure that the text size and formatting works so shit isnt awkward looking. i do like the general visual aesthetic though. Also, add "from..." to the "Direct Me" box so it's clear that's the origin. You can also abbreviate "Transit Center" to TC in the directions section across the board."
+
+- Live tracking is back for the T, D and M lines (versions 1 and 2 had put them on the timetable; Regional Rail was live all along). Each ride says "Live: #9053, 4 min early" in green, or "Scheduled" for the B, the L and trips that have not started. "Estimated" is past the end of SEPTA's list.
+- A late car still counts after its scheduled time has gone by. Canceled trips are left out: that evening 14 of the 17 T1 trips SEPTA listed were canceled, and they stay on SEPTA's schedule.
+- `septa-proxy` has a new answer, `type=running&route=T1`: the trips on a line now, with car, lateness and cancellations.
+- Checked against SEPTA's own predictions: 14 tracked cars at 44 stops, none missing, middle difference 0.0 min, worst 0.9.
+- Text: one size for every order, one for the line under it, one for the status. A station's name stays on one line. The boarding station is named only when it differs from where the rider stands.
+- The box reads "Direct Me to a PCC Trolley from...". Transit Center is TC everywhere in Directions (`scripts/sync-septa-lines.mjs` does it too).
+- Checked again: every subway, El, trolley and G stop, 320, 375 and 402 px, no connection, iPhone 17 Pro simulator. Not checked: a weekday rush hour.
+- Picture: `docs/new-look-draft/directions-draft-3.png`.
+
 ## 2026-12-23 (evening, laptop): DRAFT Directions, version 2 (branch `new-first-screen`, not live, not on main)
 
 Cris on version 1: "I am unclear as to what this is telling the user to do. Like is it telling someone starting at 15th that they can catch a trolley at 40th street? are those the same directions for all of those stops? why "after it turns around?" again, the design of the current edition may be rudimentary, but it is crystal clear. this is outrageously confusing"

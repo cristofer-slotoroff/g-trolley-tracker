@@ -34,6 +34,35 @@ exports.handler = async (event) => {
         };
     }
 
+    // Trips on one line right now: ?type=running&route=T1 (2026-12-23). { ok, trips: { "968313": { way, car, late, next, canceled } } }
+    // car is null when SEPTA has no live position. The B and the L never have one. Canceled trips stay on SEPTA's schedule.
+    if (type === 'running') {
+        const route = /^[A-Z]\d$/.test(params.route || '') ? params.route : null;
+        const trips = {};
+        let ok = false;
+        try {
+            const response = route && await fetch(`https://www3.septa.org/api/v2/trips/?route_id=${route}`, {
+                headers: { 'Accept': 'application/json', 'User-Agent': 'PCC-Trolley-Tracker/1.0' }
+            });
+            const data = response && response.ok ? await response.json() : null;
+            ok = Array.isArray(data);
+            for (const trip of ok ? data : []) {
+                const live = trip.vehicle_id && trip.vehicle_id !== 'None' && trip.lat && Number(trip.delay) < 900;
+                trips[trip.trip_id] = {
+                    way: trip.direction_id, canceled: trip.status === 'CANCELED', car: live ? String(trip.vehicle_id) : null,
+                    late: live ? Number(trip.delay) : 0, next: live && trip.next_stop_id ? String(trip.next_stop_id) : null
+                };
+            }
+        } catch (error) {
+            console.error('Running', route, error.message); // the page falls back to the schedule
+        }
+        return {
+            statusCode: 200,
+            headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=20' },
+            body: JSON.stringify({ ok, trips })
+        };
+    }
+
     let url;
 
     if (type === 'trolleys') {
