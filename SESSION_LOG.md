@@ -2,6 +2,17 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT version 9, one bar and a header that docks (branch `new-first-screen`, not live, not on main)
+
+Cris on version 8: "can we move the philly trolleys box to the top above my alerts? Also, once you have chosen an alert, it should flatten or hide away more cleanly... i think this is just a poor use of screen real estate. Is there some way that we can have one small horizontal bar just below the big header", then "you only need to say Next: once", "can the perpendicular left-to-right wire fade into the distance and every now and then it hits another one, like an actual trolley", and "as i scroll down, the Philly Trolleys goes into that yellow space smoothly and sticks above the horizontal bar".
+
+- The My Alerts and Choose a Stop tiles are gone. One 50 px bar holds a pencil, My Stop, "Next:", and each way "WB (~13m), 12 stops". With only buses out it says "Next Bus:". A new visitor sees "Choose My Stop".
+- The pencil opens the picker, and in the app the alerts, right below the bar. An alert closes it by itself. A bell marks a direction with an alert at that stop. Alerts at other stops show behind the pencil only.
+- Order: header, name tile, bar, the line. Each scroll down: the sky and big trolley slide off, the yellow band sticks, the name glides from its tile into the band, the live line becomes a small trolley with the count and a Refresh button, and the bar sticks below (`dockHeader` in `app.js`). The Westbound and Eastbound heads over the line no longer stick, since the bar carries both colors.
+- Cross wires come from overhead, meet the pole with a spark, shrink away behind the trolley and fade, one every six seconds.
+- Pictures, from the simulator: `docs/new-look-draft/first-screen-draft-9-top.png` and `-scrolled.png`.
+- Checked: alerts add, close by itself, restart, other-stop list, switches and all off against a stand-in server; docking at 320 and 402 px, trolleys and live buses; website with no alerts; dropdown at 1200 px; Directions check unchanged; iPhone 17 Pro simulator. Not checked: a real alert arriving, first permission prompt.
+
 ## 2026-12-23 (evening, laptop): DRAFT version 8, My Alerts on top and a stop tile that folds (branch `new-first-screen`, not live, not on main)
 
 Cris on version 7: "the choose a stop tile is still super cluttered and ugly. it looks like a text/field dump. One presumably uses this once or twice, and then it would be great if it was minimizable, and clearly editable once minimized to get it out of the way... I hate that the scrolling street names go to the edge of the tile... once someone chooses their alert preferences, then they should have an alerts place at the top for whatever their alerts are... that is different than choose a stop. Can we also center the tile titles? Also, the girard trolleys dont have perpendicular wooden slats".

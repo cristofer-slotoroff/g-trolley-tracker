@@ -3500,6 +3500,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (sub) sub.textContent = 'Vintage PCC Trolleys on the SEPTA G Line';
         const appTitle = document.getElementById('app-title');
         if (appTitle) appTitle.textContent = 'Philly Trolleys';
+        document.getElementById('band-title').textContent = 'Philly Trolleys';
         initIntroToggle();
         initAlerts();
     }
@@ -5628,6 +5629,7 @@ function renderHero(pccCount) {
         el.innerHTML = `<span class="hero-number">${pccCount}</span>${words(pccCount === 1 ? 'Trolley' : 'Trolleys', when)}`;
     }
     // A bus takes the trolley's place in the picture when only buses are out.
+    document.getElementById('mini-count').textContent = feedState.kind === 'none' ? '' : pccCount;
     const art = document.getElementById('hero-art');
     document.getElementById('hero')?.classList.toggle('rolling', feedState.kind === 'live' && pccCount > 0);
     const src = VEHICLE_ART[feedState.kind !== 'none' && pccCount === 0 && trolleyData.length > 0 ? 'bus' : 'pcc'].hero;
@@ -5660,6 +5662,7 @@ function setChosenStop(value, tapped = null) {
     localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
     // A tapped stop stays under the finger while the rows around it change size.
     holdInPlace(tapped && `.stop-row[data-stop="${tapped.dataset.stop}"]`, renderLineMap);
+    renderAlerts();
 }
 
 // Whatever changes above it, this part of the page stays where the finger is.
@@ -5671,14 +5674,21 @@ function holdInPlace(selector, change) {
     if (before !== undefined && after !== undefined) window.scrollBy(0, after - before);
 }
 
-// The tile folds to one line once a stop is chosen. Edit opens it again.
-let stopFolded = localStorage.getItem(CHOSEN_STOP_KEY) !== null;
-function foldStop(folded) {
-    stopFolded = folded;
-    if (folded) localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
+// One slim bar under the header holds the rider's stop and the next car each way. The pencil opens
+// the picker, and in the iPhone app the alerts, right below it.
+let myStopOpen = false;
+function openMyStop(open) {
+    myStopOpen = open;
     alertAsk = null;
+    if (!open) localStorage.setItem(CHOSEN_STOP_KEY, String(chosenStop));
+    const panel = document.getElementById('my-panel');
+    panel.classList.toggle('open', open);
+    panel.inert = !open;
+    document.getElementById('my-card').classList.toggle('open', open);
+    document.getElementById('bar-edit').setAttribute('aria-expanded', String(open));
     syncStopPicker();
-    if (lineView) drawChosenStop(lineView.counted, lineView.kind);
+    drawMyBar();
+    renderAlerts();
 }
 
 // On a phone the stops scroll sideways, west on the left. Three whole names show at rest and the middle
@@ -5691,9 +5701,6 @@ function syncStopPicker() {
         select.innerHTML = G_LINE_STOPS_SIMPLE.map((_, i) => `<option value="${i}">${plainStopName(i)}</option>`).join('');
     }
     select.value = String(chosenStop);
-    document.getElementById('stop-card').classList.toggle('folded', stopFolded);
-    document.getElementById('stop-title').textContent = stopFolded ? `My Stop: ${plainStopName(chosenStop)}` : 'Choose a Stop';
-    document.getElementById('stop-edit').textContent = stopFolded ? 'Edit' : 'Done';
     syncWheel();
 }
 let wheelTimer = null;
@@ -5713,7 +5720,8 @@ function initStopWheel() {
         chosenStop = stop;
         alertAsk = null;
         markWheel();
-        if (lineView) drawChosenStop(lineView.counted, lineView.kind);
+        drawMyBar();
+        renderAlerts();
         clearTimeout(wheelTimer);
         wheelTimer = setTimeout(() => { wheelTimer = null; setChosenStop(chosenStop); }, 180);
     }, { passive: true });
@@ -5828,12 +5836,12 @@ async function renderLineMap() {
     const run = ++lineRun;
     const vehicles = feedState.kind === 'none' ? [] : vehiclesOnScreen();
     card.hidden = vehicles.length === 0;
-    // With nothing to answer, the website drops the tile. The app keeps it, since alerts can be set at any hour.
-    document.getElementById('stop-card').hidden = vehicles.length === 0 && !IS_NATIVE;
+    // With nothing to answer, the website drops the bar. The app keeps it, since alerts can be set at any hour.
+    document.getElementById('my-card').hidden = vehicles.length === 0 && !IS_NATIVE;
     if (vehicles.length === 0) {
         lastMinutes = null;
         lineView = null;
-        drawChosenStop(null);
+        drawMyBar();
         return;
     }
 
@@ -5849,7 +5857,7 @@ async function renderLineMap() {
     lineView = { counted: live ? counted : null, kind };
     document.getElementById('line-title').textContent = `${kind === 'Trolley' ? 'Trolleys' : 'Buses'} Running ${live ? 'Now' : `at ${formatSavedAt(feedState.savedAt)}`}`;
     drawEveryStop(map, placed);
-    drawChosenStop(live ? counted : null, kind);
+    drawMyBar();
     const others = document.getElementById('map-others');
     const parked = trolleyData.filter(v => v.isPCC && v.inYard).map(v => `${carName(v)}: In the Yard Near 59th St`);
     others.textContent = [...vehicles.filter(v => !v.spot).map(v => `${carName(v)}: ${v.location || 'Location Unknown'}`), ...parked].join(', ');
@@ -5859,37 +5867,29 @@ async function renderLineMap() {
     const minutes = await nextArrivalsAlongLine(counted);
     if (run !== lineRun) return;
     lastMinutes = minutes;
-    drawChosenStop(counted, kind);
+    drawMyBar();
 }
 
-// The answer for the rider's own stop: how many stops away, and about how long.
-// Which car it is and where it is shows once, on the line below.
-const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>';
-function drawChosenStop(vehicles, kind) {
-    const box = document.getElementById('stop-result');
-    const sides = [['Westbound', 'west', '&#9650;'], ['Eastbound', 'east', '&#9660;']];
-    // In the app the two sides also carry the alert buttons, so they stay up with no answer to give.
-    box.hidden = !vehicles && (!IS_NATIVE || stopFolded);
-    drawAlertAsk();
-    if (box.hidden) return;
-    box.innerHTML = sides.map(([direction, side, arrow]) => {
+// The bar: my stop, then the next car each way. "5 stops (~6m)". A bell marks a direction with an alert.
+const BELL = '<svg class="bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>';
+function drawMyBar() {
+    const next = document.getElementById('bar-next');
+    if (!next) return;
+    const picked = localStorage.getItem(CHOSEN_STOP_KEY) !== null || myStopOpen;
+    document.getElementById('bar-label').textContent = picked ? 'My Stop' : '';
+    document.getElementById('bar-name').textContent = picked ? plainStopName(chosenStop) : 'Choose My Stop';
+    const vehicles = lineView?.counted;
+    next.hidden = !vehicles || !picked;
+    if (next.hidden) return;
+    next.innerHTML = `<span>Next${lineView.kind === 'Bus' ? '<br>Bus' : ''}:</span>` + [['Westbound', 'west', 'WB'], ['Eastbound', 'east', 'EB']].map(([direction, side, short]) => {
         const stop = boardingStop(chosenStop, direction);
-        const found = vehicles && nextCarTo(stop, direction, vehicles);
+        const found = nextCarTo(stop, direction, vehicles);
         const minutes = found && lastMinutes ? lastMinutes(stop, direction) : null;
-        const time = minutes == null ? '' : minutes <= 0 ? 'Any Minute' : `${minutes} Min`;
-        const away = found && (found.stops ? `${found.stops} ${found.stops === 1 ? 'Stop' : 'Stops'}` : 'Here Now');
-        const board = stop === chosenStop ? '' : `<span>Board at ${noWrap(plainStopName(stop))}</span>`;
-        if (stopFolded) {
-            return `<div class="way ${side}"><b>${arrow} ${direction}</b>${board}<span>${found ? [away, found.stops ? time : ''].filter(Boolean).join(', ') : 'None Coming'}</span></div>`;
-        }
-        const alert = savedStops().find(saved => saved.direction === direction && saved.stopIndex === stop);
-        return `<div class="way ${side}">
-            <b>${arrow} ${direction}</b>${board}
-            ${!vehicles ? '' : !found ? `<span class="way-none">No ${kind} Coming</span>` : `
-            <span class="way-stops">${found.stops ? `<strong>${found.stops}</strong> ${found.stops === 1 ? 'Stop' : 'Stops'} Away` : '<strong>Here Now</strong>'}</span>
-            <span>${!time ? '&nbsp;' : minutes <= 0 ? time : `About ${time}`}</span>`}
-            ${IS_NATIVE ? `<button type="button" class="bell${alert ? ' set' : ''}" aria-expanded="${alertAsk === direction}" onclick="askAlert('${direction}')">${BELL}${alert ? `At ${alert.stopsAway} Stops` : 'Alert Me'}</button>` : ''}
-        </div>`;
+        const time = !found?.stops || minutes == null ? '' : minutes <= 0 ? ' (now)' : ` (~${minutes}m)`;
+        const away = !found ? 'None' : !found.stops ? 'Here Now' : `${found.stops} ${found.stops === 1 ? 'stop' : 'stops'}`;
+        const bell = IS_NATIVE && alertsWanted() && alertFor(direction, stop) ? BELL : '';
+        const board = stop === chosenStop ? '' : `<small>at ${plainStopName(stop)}</small>`;
+        return `<p class="${side}"><small>${side === 'west' ? `&#9664; ${short}${time}${bell}` : `${bell}${short}${time} &#9654;`}</small><b>${away}</b>${board}</p>`;
     }).join('');
 }
 
@@ -5925,10 +5925,29 @@ function drawEveryStop(map, vehicles) {
     if (focused !== undefined) map.querySelector(`.stop-row[data-stop="${focused}"] .stop-name`)?.focus({ preventScroll: true });
 }
 
-// The strip behind the clock covers the page only once the page has scrolled under it.
-const markTop = () => document.body.classList.toggle('at-top', window.scrollY < 20);
-window.addEventListener('scroll', markTop, { passive: true });
-document.addEventListener('DOMContentLoaded', markTop);
+// On the way down the page: the sky slides off, the yellow band sticks to the top, the app's name glides
+// from its tile up into the band, and the My Stop bar sticks right below.
+function dockHeader() {
+    const band = document.getElementById('hero-band');
+    const name = document.getElementById('app-title');
+    if (!band?.offsetParent && document.body.dataset.screen !== 'now') return;
+    const bandBox = band.getBoundingClientRect();
+    const nameBox = name.getBoundingClientRect();
+    const rest = (bandBox.height - nameBox.height) / 2;
+    const y = Math.max(rest, nameBox.top - bandBox.top);  // same spot as the real one until it is in place
+    document.getElementById('band-title').style.transform = `translate(-50%, ${y}px)`;
+    const docked = Math.min(1, Math.max(0, 1 - (y - rest) / (bandBox.height - rest)));
+    band.style.setProperty('--docked', docked.toFixed(3));
+    document.getElementById('band-mini').inert = docked < 0.5;
+    document.getElementById('status-bar').inert = docked >= 0.5;
+    document.getElementById('my-stick').classList.toggle('stuck', docked > 0 && document.getElementById('my-stick').getBoundingClientRect().top <= bandBox.bottom + 1);
+    // Behind the clock: open at the very top so the wire passes overhead, then sky, then street.
+    document.body.classList.toggle('at-top', window.scrollY < 20);
+    document.body.classList.toggle('on-street', bandBox.top - 28 <= parseFloat(getComputedStyle(band).top));
+}
+let dockFrame = 0;
+window.addEventListener('scroll', () => { dockFrame ||= requestAnimationFrame(() => { dockFrame = 0; dockHeader(); }); }, { passive: true });
+document.addEventListener('DOMContentLoaded', () => { dockHeader(); new ResizeObserver(dockHeader).observe(document.body); });
 
 let lineWidth = window.innerWidth;
 window.addEventListener('resize', () => {
@@ -6627,10 +6646,10 @@ function renderDayDetailInto(detailEl, data) {
 // Talks to the Capacitor PushNotifications plugin, which the native shell exposes on
 // window.Capacitor.Plugins. The website never runs this.
 //
-// My Alerts, the first tile, lists what is set and nothing else. Edit shows the switches and Remove.
+// Alerts live behind the pencil in the My Stop bar.
 //   first  Day's First PCC Trolley             -> push_subscriptions.alert_mode 'first'
 //   each   Each New PCC Trolley                -> alert_mode 'each' (covers the first car too)
-//   a stop, from "Alert Me" in Choose a Stop   -> push_stop_alerts (many per phone)
+//   a stop and a direction, from "Alert Me"    -> push_stop_alerts (many per phone)
 // Notifications are on while anything is set. (Redesigned 2026-12-23.)
 // ==========================================
 
@@ -6677,43 +6696,30 @@ function setAlertStatus(text, isError = false) {
 }
 
 const ALERTS_OFF_IN_SETTINGS = 'Notifications are turned off for this app in iPhone Settings. Turn them on there, then open the app again.';
-let alertsEditing = false;
-function editAlerts() {
-    alertsEditing = !alertsEditing;
-    setAlertStatus('');
-    renderAlerts();
-}
-
 function anyAlertSet() {
     const o = alertOptions();
     return o.first || o.each || savedStops().length > 0;
 }
 
+const alertFor = (direction, stop) => savedStops().find(saved => saved.direction === direction && saved.stopIndex === stop);
+
+// Behind the pencil: Alert Me each way for the chosen stop, the two daily switches, and alerts at other stops.
 function renderAlerts() {
     const list = document.getElementById('alert-list');
-    if (!list) return;
-    const o = alertsWanted() ? alertOptions() : { first: false, each: false };
-    const stops = alertsWanted() ? savedStops() : [];
-    const daily = [['first', "Day's First PCC Trolley", o.first && !o.each], ['each', 'Each New PCC Trolley', o.each]];
-    const switches = daily.filter(([, , on]) => on || alertsEditing).map(([which, name, on]) => `
-        <li><img class="front" src="Graphics/trolley-front.png" alt=""><b>${name}</b>${alertsEditing
-            ? `<input type="checkbox" role="switch" aria-label="${name}" ${on ? 'checked' : ''} onchange="setDailyAlert('${which}', this.checked)">` : ''}</li>`);
-    const saved = stops.map(({ id, direction, stopIndex, stopsAway }) => `
-        <li><img src="${VEHICLE_ART.pcc[direction]}" alt="${direction}"><b>${direction === 'Westbound' ? '&#9650;' : '&#9660;'} ${plainStopName(stopIndex)}</b>${alertsEditing
-            ? `<button type="button" onclick="removeStopAlert('${id}')">Remove</button>` : `<span>${stopsAway} Stops Away</span>`}</li>`);
-    list.innerHTML = [...saved, ...switches].join('')
-        + (alertsEditing ? '<li class="add"><button type="button" onclick="addStopAlert()">Add a Stop</button></li>' : '');
-    list.hidden = !list.children.length;
-    document.getElementById('alerts-edit').textContent = alertsEditing ? 'Done' : list.hidden ? 'Add' : 'Edit';
-    if (lineView || IS_NATIVE) drawChosenStop(lineView?.counted ?? null, lineView?.kind);
-}
-
-// "Add a Stop" opens the stop tile, where each direction has its Alert Me button.
-function addStopAlert() {
-    alertsEditing = false;
-    renderAlerts();
-    foldStop(false);
-    document.getElementById('stop-card').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!IS_NATIVE || !list) return;
+    const on = alertsWanted();
+    const o = on ? alertOptions() : { first: false, each: false };
+    document.getElementById('alert-ways').innerHTML = [['Westbound', 'west', 'WB'], ['Eastbound', 'east', 'EB']].map(([direction, side, short]) => {
+        const set = on && alertFor(direction, boardingStop(chosenStop, direction));
+        return `<button type="button" class="${side}${set ? ' set' : ''}" aria-expanded="${alertAsk === direction}" onclick="askAlert('${direction}')">${BELL}${short}: ${set ? `At ${set.stopsAway} Stops` : 'Alert Me'}</button>`;
+    }).join('');
+    const switches = [['first', "Day's First PCC Trolley", o.first && !o.each], ['each', 'Each New PCC Trolley', o.each]].map(([which, name, isOn]) => `
+        <li><b>${name}</b><input type="checkbox" role="switch" aria-label="${name}" ${isOn ? 'checked' : ''} onchange="setDailyAlert('${which}', this.checked)"></li>`);
+    const others = (on ? savedStops() : []).filter(saved => saved.stopIndex !== boardingStop(chosenStop, saved.direction)).map(({ id, direction, stopIndex, stopsAway }) => `
+        <li><b>${plainStopName(stopIndex)}, ${direction === 'Westbound' ? 'WB' : 'EB'} at ${stopsAway} Stops</b><button type="button" onclick="removeStopAlert('${id}')">Remove</button></li>`);
+    list.innerHTML = [...others, ...switches].join('');
+    drawAlertAsk();
+    drawMyBar();
 }
 
 let tokenArrived = null;
@@ -6827,15 +6833,15 @@ let alertAsk = null;
 let alertSaving = false;
 function askAlert(direction) {
     alertAsk = alertAsk === direction ? null : direction;
-    drawChosenStop(lineView?.counted ?? null, lineView?.kind);
+    renderAlerts();
 }
 function drawAlertAsk(message = '') {
     const box = document.getElementById('alert-ask');
     if (!box) return;
-    box.hidden = !alertAsk || stopFolded;
+    box.hidden = !alertAsk;
     if (box.hidden) return;
     const stop = boardingStop(chosenStop, alertAsk);
-    const saved = savedStops().find(st => st.direction === alertAsk && st.stopIndex === stop);
+    const saved = alertFor(alertAsk, stop);
     box.className = `alert-ask ${alertAsk === 'Westbound' ? 'west' : 'east'}`;
     box.innerHTML = `<p>${message || `How many stops from ${plainStopName(stop)}?`}</p>
         <div>${[3, 5, 8, 10].map(n => `<button type="button" class="${saved?.stopsAway === n ? 'on' : ''}" ${alertSaving ? 'disabled' : ''} onclick="saveStopAlert('${alertAsk}', ${n})">${n}</button>`).join('')}</div>
@@ -6868,16 +6874,16 @@ async function saveStopAlert(direction, stopsAway) {
     alertSaving = false;
     if (problem) { drawAlertAsk(problem); return; }
     alertAsk = null;
-    holdInPlace('#stop-card', renderAlerts); // My Alerts grows above it
+    renderAlerts();
+    setTimeout(() => openMyStop(false), 700); // long enough to see it set, then out of the way
 }
 
 async function removeStopAlert(id) {
     const token = localStorage.getItem(PUSH_TOKEN_KEY);
     const target = savedStops().find(st => String(st.id) === String(id));
     setSavedStops(savedStops().filter(st => String(st.id) !== String(id)));
-    const fromStopTile = alertAsk !== null;
     alertAsk = null;
-    holdInPlace(fromStopTile && '#stop-card', renderAlerts);
+    renderAlerts();
     if (!token || !target) return;
     try {
         await fetch(`${FUNCTIONS_BASE}/push-stop-alert`, {
