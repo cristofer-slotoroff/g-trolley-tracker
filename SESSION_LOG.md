@@ -2,6 +2,20 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (night, laptop): DRAFT Fellow Trackers, version 1: all four screens drawn (branch `new-first-screen`, not live, not on main)
+
+Cris on Analytics version 2: "Yes, last screen". Analytics is approved.
+
+- The seven number boxes are one picture: the trolley with its crowd. Each little person is the same round number of trackers (40 today), and the ones in red came back for more. The crowd grows with the real count. All seven numbers are still there: 1,640 trackers, 4,325 visits, 360 or 22% came back, 209 and 468 in the last 30 days, about 16 visits a day.
+- Cris's own words stay. Both share buttons sit in one tile: the free tracker and the iPhone app. The footer's share button hides on this screen only.
+- If the numbers do not load, the share tile still shows. Before, the whole screen was empty.
+- The old page header is gone; every screen has the yellow band.
+- `styles.css` went from 3,088 lines to about 1,050: styling that nothing uses is out. 9,026 elements compared on all four screens, phone and desktop: nothing changed but the clock.
+- Checked: sharing with and without a share sheet, crowds from 1 to 250,000 trackers, numbers down, 320, 402 and 1200 px, About, Privacy, Support and 404, and every earlier check on the other three screens.
+- Picture: `docs/new-look-draft/fellow-trackers-draft-1.png`.
+
+Next, only on Cris's word: publish the website (see "Still to do"), then one iPhone update.
+
 ## 2026-12-23 (evening, laptop): DRAFT Analytics, version 2, and an honest trip count (branch `new-first-screen`, not live, not on main)
 
 Cris on version 1: "yes it works, but some of the plain black text can be formatted better. i want to avoid any instance of a field dump. Can you clean that stuff up? Also, while this is far better organization, it is a bunch of successive tiles... id like a way for people to be able to easily find stuff on the page in a way that also doesnt slow down or clutter it for nav purposes"

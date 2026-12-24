@@ -541,16 +541,10 @@ let refreshTimer = null;
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
-    // Native app: product name in the header, hide web-only bits, add safe-area padding (via CSS).
+    // iPhone app: its own name, no web-only parts, room for the clock (in styles.css).
     if (IS_NATIVE) {
         document.body.classList.add('native');
         document.title = 'Philly Trolleys';
-        const logo = document.querySelector('header .logo');
-        const h1 = document.querySelector('header h1');
-        const sub = document.querySelector('header .subtitle');
-        if (logo) { logo.src = 'Graphics/philly-trolleys-logo.png'; logo.alt = 'Philly Trolleys'; }
-        if (h1) h1.textContent = 'Philly Trolleys';
-        if (sub) sub.textContent = 'Vintage PCC Trolleys on the SEPTA G Line';
         const appTitle = document.getElementById('app-title');
         if (appTitle) appTitle.textContent = 'Philly Trolleys';
         document.getElementById('band-title').textContent = 'Philly Trolleys';
@@ -1496,14 +1490,13 @@ function dockHeader() {
     const band = document.getElementById('hero-band');
     const name = document.getElementById('app-title');
     const screen = document.body.dataset.screen;
-    if (screen === 'ride' || screen === 'stats') { // no sky here: the band is always the small one
+    if (screen !== 'now') { // no sky here: the band is always the small one
         document.getElementById('band-title').style.transform = 'translate(-50%, 0) translateY(calc(27px - 50%))';
         band.style.setProperty('--docked', 1);
         document.getElementById('band-mini').inert = false;
         document.getElementById('status-bar').inert = true;
         return;
     }
-    if (!band?.offsetParent && screen !== 'now') return;
     const bandBox = band.getBoundingClientRect();
     const nameBox = name.getBoundingClientRect();
     const rest = (bandBox.height - nameBox.height) / 2;
@@ -1843,7 +1836,7 @@ const APP_STORE_URL = 'https://apps.apple.com/app/id6802036569';
 const SHARE_TEXT = "Philly Trolleys: see where SEPTA's vintage PCC Trolleys are running right now, and get alerts when they roll out.";
 
 async function sharePhillyTrolleys() {
-    const status = document.getElementById('share-status');
+    const status = document.getElementById(document.body.dataset.screen === 'fellow' ? 'fellow-share-status' : 'share-status');
     const say = (t) => { if (status) status.textContent = t; };
     const cap = window.Capacitor;
     const sharePlugin = cap && cap.Plugins && cap.Plugins.Share;
@@ -1881,10 +1874,10 @@ function showTab(name) {
     document.body.dataset.screen = name;
     document.dispatchEvent(new Event('screen')); // analytics.js loads its numbers the first time it shows
     window.scrollTo(0, 0);
-    // The first screen has a light sky behind the clock and battery, Directions and Analytics the yellow band; the last is dark.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', name === 'now' ? '#cfe6ea' : name === 'fellow' ? '#0D2818' : '#f5ce02');
+    // The first screen has a light sky behind the clock and battery, every other one the yellow band.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', name === 'now' ? '#cfe6ea' : '#f5ce02');
     const bars = window.Capacitor?.Plugins?.SystemBars; // iPhone app only
-    if (bars) bars.setStyle({ style: name === 'fellow' ? 'DARK' : 'LIGHT' }).catch(() => {});
+    if (bars) bars.setStyle({ style: 'LIGHT' }).catch(() => {});
     dockHeader();
     try { localStorage.setItem(TAB_KEY, name); } catch (_) {}
 }
@@ -1908,18 +1901,32 @@ function showTab(name) {
 // never runs this: IS_NATIVE returns early and body.native hides the card.
 const FELLOW_SHARE_TEXT = "Free Philly Trolley Tracker: see where SEPTA's vintage PCC Trolleys are running right now.";
 
+// The seven public numbers as one crowd at the trolley stop. Each little person is the same round number of
+// trackers, so the crowd grows with the real count. The ones in red came back. (Redrawn 2026-12-23.)
 function renderFellowTrackers(s) {
-    const n = (v) => (v == null ? '--' : Number(v).toLocaleString('en-US'));
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('fellow-visits-all', n(s.visitsAllTime));
-    set('fellow-people-all', n(s.visitorsAllTime));
-    set('fellow-visits-30', n(s.visits30Days));
-    set('fellow-people-30', n(s.visitors30Days));
-    set('fellow-per-day', s.visitsPerDay30 == null ? '--' : Number(s.visitsPerDay30).toFixed(1));
-    set('fellow-returning', n(s.returningVisitors));
-    set('fellow-returning-pct', s.returningSharePct == null ? '--' : `${Math.round(s.returningSharePct)}%`);
-    const card = document.getElementById('fellow-card');
-    if (card) card.hidden = false;
+    const people = Number(s.visitorsAllTime) || 0;
+    const back = Number(s.returningVisitors) || 0;
+    const box = document.getElementById('fellow-stats');
+    if (!box || !people) return;
+    const each = [1, 2, 5, 10, 20, 25, 40, 50, 100, 200, 250, 400, 500, 1000, 2000, 2500, 5000].find(size => people / size <= 42) || Math.ceil(people / 40);
+    const crowd = Math.max(1, Math.round(people / each));
+    const red = Math.min(crowd, Math.round(back / each));
+    const fans = Array.from({ length: crowd }, (_, i) => `<i${Math.floor((i + 1) * red / crowd) > Math.floor(i * red / crowd) ? ' class="back"' : ''}></i>`);
+    const front = Math.ceil(crowd / 2);
+    const count = (value) => Number(value).toLocaleString('en-US');
+    const fact = (value, label) => `<p class="big-fact"><b>${count(value)}</b><span>${label}</span></p>`;
+    box.innerHTML = `
+        <section class="now-card stat-tile">
+            <h2 class="tile-head">Fellow Philly Trolley Trackers</h2>
+            <p class="stat-note">Philly &lt;3s PCC Trolleys. Check the Stats:</p>
+            <div class="crowd" aria-hidden="true"><img src="${VEHICLE_ART.pcc}" alt=""><div>${fans.slice(front).join('')}</div><div>${fans.slice(0, front).join('')}</div></div>
+            <p class="crowd-key"><span><i></i>Each person is ${each === 1 ? '1 tracker' : `${count(each)} trackers`}</span><span><i class="back"></i>Came back for more: ${count(back)}, or ${Math.round(back / people * 100)}%</span></p>
+            <div class="big-facts">${fact(people, 'Trackers, All Time')}${fact(s.visitsAllTime, 'Visits, All Time')}</div>
+        </section>
+        <section class="now-card stat-tile">
+            <h2 class="tile-head">Last 30 Days</h2>
+            <div class="big-facts">${fact(s.visitors30Days, 'Trackers')}${fact(s.visits30Days, `Visits, about ${Math.round(s.visitsPerDay30)} a day`)}</div>
+        </section>`;
 }
 
 async function shareFreeTracker() {
