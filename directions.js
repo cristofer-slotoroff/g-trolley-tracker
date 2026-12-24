@@ -249,13 +249,14 @@ async function carsReaching(stops, vehicles, again = false) {
         const arrival = await nextArrivalsAlongLine([car]);
         for (const g of stops) {
             const stop = boardingStop(g, car.direction);
-            const minutes = arrival(stop, car.direction);
+            const minutes = stop === car.endsAt ? null : arrival(stop, car.direction); // nobody boards at its last stop
             if (minutes !== null) found.push({ g, car, direction: car.direction, stop, minutes });
             if (minutes !== null && !again) continue;
             const end = car.direction === 'Eastbound' ? G_LINE_STOPS_SIMPLE.length - 1 : 0;
             if (car.endsAt !== end || !comesBack(car)) continue;
             const back = car.direction === 'Eastbound' ? 'Westbound' : 'Eastbound';
             const there = boardingStop(g, back);
+            if (there === G_LINE_STOPS_SIMPLE.length - 1 - end) continue; // its trip back ends there
             found.push({ g, car, direction: back, stop: there, minutes: minutesForLoop(Math.abs(end - car.spot.next) + Math.abs(end - there)), turning: true });
         }
     }));
@@ -284,15 +285,16 @@ async function planRides(line, station, vehicles) {
             if (spare < 0 || (found.turning && spare < enough)) continue;
             const safe = spare >= enough;
             const leave = trip.rides[0]?.leave || now;
-            // Safe before tight, then the soonest trolley with the fewest changes, then the latest start.
-            const score = [safe ? 0 : 1, found.minutes + 8 * trip.rides.length, safe ? -leave : -spare];
+            // Safe before tight, then a soon trolley with a short ride and few changes, then the latest start.
+            const riding = trip.rides.reduce((sum, ride) => sum + (ride.arrive - ride.leave) / 60000, 0);
+            const score = [safe ? 0 : 1, Math.round(found.minutes + riding / 2 + 8 * trip.rides.length), safe ? -leave : -spare];
             const old = options.get(found.car.vehicle);
             const wins = !old || score.some((part, i) => part < old.score[i] && score.slice(0, i).every((p, k) => p === old.score[k]));
             if (wins) options.set(found.car.vehicle, { ...found, time, trip, spare, tight: !safe, score });
         }
     }
     const cost = (trip) => trip.reach / 60000 + 8 * trip.rides.length;
-    return { options: [...options.values()].sort((a, b) => a.time - b.time), way: trips.sort((a, b) => cost(a) - cost(b))[0] || null };
+    return { options: [...options.values()].sort((a, b) => a.score[0] - b.score[0] || a.score[1] - b.score[1]), way: trips.sort((a, b) => cost(a) - cost(b))[0] || null };
 }
 
 // ---------- The screen ----------
@@ -300,7 +302,6 @@ async function planRides(line, station, vehicles) {
 const RIDE_KEYS = { line: 'pcc_from_line', station: 'pcc_from_station' };
 let rideLine = RIDE_LINES[0];
 let rideStation = '15th St/City Hall';
-let rideOpen = null;   // the car whose steps show; null means the first safe one
 let rideRun = 0;
 let rideView = null;
 
@@ -322,7 +323,6 @@ function setRideFrom(lineId, station) {
     // Same station on the new line when it has one, or the middle of the list, never a random end.
     rideStation = stations.includes(station) ? station : stations.find(name => name === rideStation) || stations[0];
     rideLine = line;
-    rideOpen = null;
     rideView = null;
     try { localStorage.setItem(RIDE_KEYS.line, line.id); localStorage.setItem(RIDE_KEYS.station, rideStation); } catch { /* private mode */ }
     drawRidePicker();
@@ -330,57 +330,61 @@ function setRideFrom(lineId, station) {
 }
 
 const clock = (time) => formatTime(time).replace(' ', '&nbsp;');
-const badge = (letter) => `<i class="line-tag line-${letter}">${letter}</i>`;
+// "Broad & Girard": where to stand, the way people say it.
+const cornerOf = (stop) => `${plainStopName(stop).replace(/ (St|Av)$/, '')}&nbsp;&amp;&nbsp;Girard`; // never split over two lines
+const nameOfLine = (ride) => (/^[DT]/.test(ride.route) ? ride.route : ride.letter);
 
-function rideSteps({ trip, spare, turning, tight }) {
-    const rows = [];
-    const wait = spare === undefined ? '' : tight ? `<span class="tight">Only ${spare} min to spare.</span>` : `<span>Wait ${turning ? 'about ' : ''}${spare} min.</span>`;
+// Numbered steps, each one an order: take this, get off there, walk so far.
+function rideSteps({ trip, stop, spare, tight }) {
+    const steps = [];
+    const place = cornerOf(stop ?? trip.catch);
+    const close = !tight ? '' : `<em>${spare ? `Only ${spare} min to spare` : 'No time to spare'}</em>`;
+    if (trip.rides[0]?.walk) steps.push(['walk', clock(new Date(trip.rides[0].leave - trip.rides[0].walk * 60000)), `Walk ${trip.rides[0].walk} min to the ${nameOfLine(trip.rides[0])}`, `From ${rideStation}`]);
     trip.rides.forEach((ride, i) => {
-        const what = ride.letter === 'RR'
-            ? `${badge('RR')}Train #${ride.train}${ride.late ? `, ${ride.late} min late` : ''}`
-            : `${badge(ride.letter)}Toward ${ride.toward}`;
-        rows.push(`<li class="ride-row on line-${ride.letter}"><time>${ride.about ? '~' : ''}${clock(ride.leave)}</time><i></i><p><b>${ride.from}</b><span>${what}</span></p></li>`);
+        const about = ride.about ? '~' : '';
+        const rail = ride.letter === 'RR';
+        steps.push([`line-${ride.letter}`, about + clock(ride.leave),
+            rail ? `Take Train #${ride.train} to ${ride.to}` : `Take the <i class="line-tag">${nameOfLine(ride)}</i> toward ${ride.toward}`,
+            `From ${ride.from}${ride.late ? `, ${ride.late} min late` : ''}`]);
         const next = trip.rides[i + 1];
-        const walk = next ? next.walk : trip.walk;
-        rows.push(`<li class="ride-row off"><time>${ride.about ? '~' : ''}${clock(ride.arrive)}</time><i></i><p><b>${ride.to}</b><span>Get off. Walk ${walk} min.</span>${next ? '' : wait}</p></li>`);
+        steps.push(['walk', about + clock(ride.arrive), `Get off at ${ride.to}`, next ? `Walk ${next.walk} min to the ${nameOfLine(next)}` : `Walk ${trip.walk} min to ${place}${close}`]);
     });
-    if (!trip.rides.length) {
-        rows.push(`<li class="ride-row off"><time>Now</time><i></i><p><b>${rideStation}</b><span>Walk ${trip.walk} min.</span>${wait}</p></li>`);
-    }
-    return `<ol>${rows.join('')}</ol>`;
+    if (!trip.rides.length) steps.push(['walk', 'Now', `Walk ${trip.walk} min to ${place}`, `From ${rideStation}${close}`]);
+    return steps.map(([look, time, order, detail], i) =>
+        `<li class="ride-row ${look}"><time>${time}</time><i class="ride-dot">${i + 1}</i><p><b>${order}</b><span>${detail}</span></p></li>`).join('');
 }
 
-function rideOption(option, open) {
-    const { car, direction, stop, time, turning, trip, minutes } = option;
+// The last line of every option: the trolley itself, gold for westbound and green for eastbound.
+function rideCatch({ car, direction, stop, time, turning, trip, spare, minutes }) {
     const west = direction === 'Westbound';
     const art = car.isPCC ? (west ? VEHICLE_ART.pccOnYellow : VEHICLE_ART.pcc) : VEHICLE_ART.bus;
-    const rough = turning || car.spot.waiting;
-    const way = west ? '&#9664; WB' : 'EB &#9654;';
-    const leave = trip ? (trip.rides.length ? `<small>Leave</small>${trip.rides[0].about ? '~' : ''}${clock(trip.rides[0].leave)}` : '<small>Leave</small>Now')
-        : `<small>In</small>${rough ? '~' : ''}${minutes} min`;
-    const inner = `<time>${rough ? '~' : ''}${clock(time)}</time><img src="${art}" alt="${car.isPCC ? 'Trolley' : 'Bus'}"><span class="ride-what"><b>${plainStopName(stop)}</b><small>${way} #${car.vehicle}</small></span>`
-        + (trip && open ? '' : `<span class="ride-leave">${leave}</span>`)
-        + (trip ? '<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg>' : '')
-        + (turning ? '<small class="ride-turn">After it turns around</small>' : '');
-    const row = trip ? `<button type="button" class="ride-car ${west ? 'west' : 'east'}" data-car="${car.vehicle}" aria-expanded="${open}">${inner}</button>`
-        : `<div class="ride-car ${west ? 'west' : 'east'}">${inner}</div>`;
-    return `<li class="ride-option${trip && open ? ' open' : ''}">${trip ? `<div class="ride-steps"${open ? '' : ' inert'}><div>${rideSteps(option)}</div></div>` : ''}${row}</li>`;
+    const about = turning || car.spot.waiting;
+    const kind = car.isPCC ? 'Trolley' : 'Bus';
+    const way = `${west ? '&#9664; WB' : 'EB &#9654;'} #${car.vehicle}`;
+    const wait = trip ? (spare ? `Wait ${about ? 'about ' : ''}${spare} min` : 'No wait') : `In ${about ? 'about ' : ''}${minutes} min`;
+    return `<li class="ride-car ${west ? 'west' : 'east'}"><time>${about ? '~' : ''}${clock(time)}</time><img src="${art}" alt=""><p>${trip ? `<b>Catch ${kind} at ${cornerOf(stop)}</b><small>${way}</small><small>${wait}</small>` : `<b>${way}</b><small>${wait}</small>`}</p></li>`;
 }
 
+const rideTile = (title, body) => `<section class="now-card"><h2 class="tile-head">${title}</h2>${body}</section>`;
+
 function drawRides() {
-    const card = document.getElementById('ride-card');
-    const list = document.getElementById('ride-list');
     if (!rideView) return;
-    const { options, title, note, way } = rideView;
-    document.getElementById('ride-title').textContent = title;
-    document.getElementById('ride-note').textContent = note;
-    document.getElementById('ride-note').hidden = !note;
-    const first = (options.find(o => !o.tight) || options[0])?.car.vehicle;
-    const open = options.some(o => o.car.vehicle === rideOpen) ? rideOpen : rideOpen === '' ? '' : first;
-    list.innerHTML = way
-        ? `<li class="ride-option open"><div class="ride-steps"><div>${rideSteps({ trip: way })}</div></div><div class="ride-car none"><time>${clock(way.reach)}</time><i></i><span class="ride-what"><b>${plainStopName(way.catch)}</b><small>On the G Line</small></span></div></li>`
-        : options.map(option => rideOption(option, option.car.vehicle === open)).join('');
-    card.hidden = false;
+    const { options, note, way } = rideView;
+    const tiles = note ? [rideTile(note[0], `<p class="ride-note">${note[1]}</p>`)] : [];
+    if (options.length && !options[0].trip?.rides.length) {
+        // On the G Line already, or a short walk away: one list, since the way is the same for all of them.
+        const here = options.filter(option => !option.trip?.rides.length).sort((a, b) => a.time - b.time);
+        const kinds = new Set(here.map(option => option.car.isPCC));
+        const place = here[0].trip ? cornerOf(here[0].stop) : rideStation;
+        tiles.push(rideTile(`Next ${kinds.size > 1 ? 'Trolleys and Buses' : kinds.has(true) ? 'Trolleys' : 'Buses'} at ${place}`,
+            `<ol class="ride-list">${here[0].trip ? rideSteps({ trip: here[0].trip }) : ''}${here.map(option => rideCatch({ ...option, trip: null })).join('')}</ol>`));
+    } else if (options.length) {
+        options.forEach((option, i) => tiles.push(rideTile(`Option ${i + 1}`, `<ol class="ride-list">${rideSteps(option)}${rideCatch(option)}</ol>`)));
+    } else if (way) {
+        tiles.push(rideTile('The Way to the G Line', `<ol class="ride-list">${rideSteps({ trip: way })}<li class="ride-car none"><time>${clock(way.reach)}</time><i></i><p><b>Wait at ${cornerOf(way.catch)}</b><small>Check here again on the way for your trolley.</small></p></li></ol>`));
+    }
+    document.getElementById('ride-card').innerHTML = tiles.join('');
+    document.getElementById('ride-card').hidden = false;
 }
 
 // Works out the options again. Called on every refresh and whenever the station or the bus box changes.
@@ -390,34 +394,27 @@ async function updateConnections() {
     const run = ++rideRun;
     if (feedState.kind !== 'live' || !trolleyData.length) {
         rideView = null;
-        document.getElementById('ride-list').innerHTML = '';
         // With saved positions only: say why there is no answer. With none at all, the message tile says it.
-        document.getElementById('ride-title').textContent = isOffline() ? 'No Connection' : 'Live Feed Is Down';
-        document.getElementById('ride-note').textContent = 'Directions need live times. They return as soon as those do.';
-        document.getElementById('ride-note').hidden = false;
+        card.innerHTML = rideTile(isOffline() ? 'No Connection' : 'Live Feed Is Down', '<p class="ride-note">Directions need live times. They return as soon as those do.</p>');
         card.hidden = feedState.kind !== 'saved';
         return;
     }
     if (!rideView) {
-        document.getElementById('ride-title').textContent = 'Finding Your Trolley';
-        document.getElementById('ride-note').hidden = true;
-        document.getElementById('ride-list').innerHTML = '';
+        card.innerHTML = rideTile('Finding Your Trolley', '');
         card.hidden = false;
     }
     const placed = trolleyData.filter(car => car.spot);
     const trolleys = placed.filter(car => car.isPCC);
     const chosen = showBusesWithTrolleys || !trolleys.length ? placed : trolleys;
     let { options, way } = await planRides(rideLine, rideStation, chosen);
-    let note = '';
+    let note = null;
     if (!options.length && chosen !== placed) {
         ({ options, way } = await planRides(rideLine, rideStation, placed));
-        if (options.length) note = 'No trolley out now can be caught from here. These are buses.';
+        if (options.length) note = ['No Trolley to Catch From Here', 'None of the trolleys out now can be reached in time. These are buses.'];
     }
     if (run !== rideRun) return; // the station changed while this was loading
-    if (!options.length) note = way ? `Too far out to name your ${trolleys.length ? 'trolley' : 'bus'} yet. Check again as you get close.` : 'Nothing can be caught from here right now.';
-    const kinds = new Set(options.map(o => o.car.isPCC));
-    const kind = kinds.size > 1 ? 'Trolleys and Buses' : kinds.has(false) ? 'Buses' : 'Trolleys';
-    rideView = { options: options.slice(0, 5), title: options.length ? `${kind} You Can Catch` : way ? 'The Way to the G Line' : 'No Trolleys to Catch', note, way: options.length ? null : way };
+    if (!options.length && !way) note = ['Nothing to Catch Right Now', rideLine.id === 'G' ? `Nothing is on its way to ${rideStation} yet.` : `No trains are listed from ${rideStation} right now.`];
+    rideView = { options: options.slice(0, options[0]?.trip?.rides.length ? 3 : 5), note, way: options.length ? null : way };
     drawRides();
 }
 
@@ -426,17 +423,4 @@ document.addEventListener('DOMContentLoaded', () => {
     drawRidePicker();
     document.getElementById('ride-line').addEventListener('change', (event) => setRideFrom(event.target.value, rideStation));
     document.getElementById('ride-station').addEventListener('change', (event) => setRideFrom(rideLine.id, event.target.value));
-    document.getElementById('ride-list').addEventListener('click', (event) => {
-        const button = event.target.closest('.ride-car[data-car]');
-        if (!button) return;
-        rideOpen = button.getAttribute('aria-expanded') === 'true' ? '' : button.dataset.car;
-        // Open and close in place, so the steps slide instead of the list being drawn again.
-        document.querySelectorAll('#ride-list .ride-option').forEach(item => {
-            const car = item.querySelector('.ride-car');
-            const on = car.dataset.car === rideOpen;
-            item.classList.toggle('open', on);
-            car.setAttribute('aria-expanded', on);
-            item.querySelector('.ride-steps').inert = !on;
-        });
-    });
 });

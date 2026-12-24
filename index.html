@@ -259,12 +259,8 @@
             <label><span>Station</span><select id="ride-station"></select></label>
         </section>
 
-        <!-- One row for each trolley that can be caught from there, with the way to it above. -->
-        <section class="now-card ride-card" id="ride-card" data-tab="ride" hidden>
-            <h2 class="tile-head" id="ride-title"></h2>
-            <p class="ride-note" id="ride-note" hidden></p>
-            <ul id="ride-list" class="ride-list" aria-live="polite"></ul>
-        </section>
+        <!-- One tile for each option: numbered steps, then the trolley to catch. Drawn by directions.js. -->
+        <div class="ride-card" id="ride-card" data-tab="ride" aria-live="polite" hidden></div>
 
         <footer>
             <div class="support-section">

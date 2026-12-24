@@ -2,6 +2,19 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-23 (evening, laptop): DRAFT Directions, version 2 (branch `new-first-screen`, not live, not on main)
+
+Cris on version 1: "I am unclear as to what this is telling the user to do. Like is it telling someone starting at 15th that they can catch a trolley at 40th street? are those the same directions for all of those stops? why "after it turns around?" again, the design of the current edition may be rudimentary, but it is crystal clear. this is outrageously confusing"
+
+- The fault: three separate choices were stacked under one set of steps, so they read as one trip through three stops. LESSON: one choice, one box, and every step starts with a verb.
+- Now each choice is its own tile, Option 1 to 3, all open, with nothing to tap. Numbered steps: "Take the B toward Fern Rock Transit Center", "Get off at Broad-Girard", then "Catch Trolley at Broad & Girard" on the gold or green row.
+- "After it turns around" is gone. Those times still carry "~" and "about".
+- Option 1 is the simplest good choice (soon, short ride, few changes), not only the earliest trolley.
+- Already on the G Line or a short walk away: one list, "Next Trolleys at Broad & Girard", since the way is the same for all.
+- Fixed: a trolley was offered at its last stop, where nobody can board.
+- Checked again: every subway, El, trolley and G stop, half of the Regional Rail stations, 320 and 402 px, no connection, iPhone 17 Pro simulator.
+- Picture: `docs/new-look-draft/directions-draft-2.png`.
+
 ## 2026-12-23 (evening, laptop): DRAFT Directions, version 1 (branch `new-first-screen`, not live, not on main)
 
 Cris: "okay great. now, directions."
