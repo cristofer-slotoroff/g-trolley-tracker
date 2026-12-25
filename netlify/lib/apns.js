@@ -54,12 +54,13 @@ export function makeApnsJwt({ teamId, keyId, privateKey }, nowSeconds = Math.flo
 // Send one payload to many device tokens. Tokens from Xcode builds live in Apple's sandbox
 // environment; TestFlight and App Store tokens live in production. Apple answers
 // "BadDeviceToken" when a token is sent to the wrong one, so those are retried on the other
-// environment (added 2026-08-16). Returns { sent, failed, unregistered, errors }.
-export async function sendPushes({ tokens, payload, config, concurrency = 10, timeoutMs = 7000 }) {
-    const first = await sendPushesOnce({ tokens, payload, config, concurrency, timeoutMs });
+// environment (added 2026-08-16). goodForSeconds: how long Apple keeps trying a phone that is off or
+// underground before it drops the alert. Returns { sent, failed, unregistered, errors }.
+export async function sendPushes({ tokens, payload, config, concurrency = 10, timeoutMs = 7000, goodForSeconds = 3600 }) {
+    const first = await sendPushesOnce({ tokens, payload, config, concurrency, timeoutMs, goodForSeconds });
     if (!first.badTokens || !first.badTokens.length) return first;
     const other = { ...config, sandbox: !config.sandbox };
-    const second = await sendPushesOnce({ tokens: first.badTokens, payload, config: other, concurrency, timeoutMs });
+    const second = await sendPushesOnce({ tokens: first.badTokens, payload, config: other, concurrency, timeoutMs, goodForSeconds });
     // Rejected by both environments: the token is dead (old build, reinstalled app). Treat as unregistered.
     const dead = second.badTokens || [];
     return {
@@ -70,7 +71,7 @@ export async function sendPushes({ tokens, payload, config, concurrency = 10, ti
     };
 }
 
-function sendPushesOnce({ tokens, payload, config, concurrency = 10, timeoutMs = 7000 }) {
+function sendPushesOnce({ tokens, payload, config, concurrency = 10, timeoutMs = 7000, goodForSeconds = 3600 }) {
     return new Promise((resolve) => {
         const result = { sent: 0, failed: 0, unregistered: [], errors: [], badTokens: [] };
         if (!tokens.length) return resolve(result);
@@ -117,7 +118,7 @@ function sendPushesOnce({ tokens, payload, config, concurrency = 10, timeoutMs =
                     'apns-topic': config.topic,
                     'apns-push-type': 'alert',
                     'apns-priority': '10',
-                    'apns-expiration': String(Math.floor(Date.now() / 1000) + 3600),
+                    'apns-expiration': String(Math.floor(Date.now() / 1000) + goodForSeconds),
                     'content-type': 'application/json',
                     'content-length': String(body.length)
                 });

@@ -1599,6 +1599,7 @@ const ALERT_PREF_KEY = 'pcc_alert_start';      // 'on' | 'off'
 const ALERT_OPTIONS_KEY = 'pcc_alert_options'; // JSON { first, each, stop }
 const PUSH_TOKEN_KEY = 'pcc_push_token';
 const SAVED_STOPS_KEY = 'pcc_saved_stops';     // JSON [{ id, direction, stopIndex, stopsAway }]
+const STOPS_SENT_KEY = 'pcc_stops_sent_for';   // the push token the server has these stops under
 
 function getPushPlugin() {
     const cap = window.Capacitor;
@@ -1676,6 +1677,7 @@ async function initAlerts() {
     push.addListener('registration', async (token) => {
         await saveSubscription(token.value, alertsWanted());
         tokenArrived?.(token.value);
+        await saveStopsAgain(token.value);
     });
     push.addListener('registrationError', (err) => {
         console.error('Push registration error:', err);
@@ -1792,6 +1794,29 @@ function drawAlertAsk(message = '') {
         ${saved ? `<button type="button" class="off" onclick="removeStopAlert('${saved.id}')">Turn Off</button>` : ''}`;
 }
 
+function sendStopAlert(token, direction, stopIndex, stopsAway) {
+    return fetch(`${FUNCTIONS_BASE}/push-stop-alert`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, direction, stopIndex, stopName: stopDisplayName(stopIndex), stopsAway, enabled: true })
+    });
+}
+
+// The server keeps stops by push token. A phone restored from a backup keeps its list here but gets a new
+// token, so the server would never alert it. Send the list once for each new token. (2026-12-25)
+async function saveStopsAgain(token) {
+    if (localStorage.getItem(STOPS_SENT_KEY) === token) return;
+    try {
+        for (const { direction, stopIndex, stopsAway } of savedStops()) {
+            const res = await sendStopAlert(token, direction, stopIndex, stopsAway);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        }
+        localStorage.setItem(STOPS_SENT_KEY, token);
+    } catch (e) {
+        console.error('Stops not sent for the new token, trying again next time:', e);
+    }
+}
+
 async function saveStopAlert(direction, stopsAway) {
     const stopIndex = boardingStop(chosenStop, direction);
     alertSaving = true;
@@ -1800,11 +1825,7 @@ async function saveStopAlert(direction, stopsAway) {
     let problem = ready ? '' : (document.getElementById('alert-status').textContent || 'Could not save right now. Try again in a moment.');
     if (ready) {
         try {
-            const res = await fetch(`${FUNCTIONS_BASE}/push-stop-alert`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token: localStorage.getItem(PUSH_TOKEN_KEY), direction, stopIndex, stopName: stopDisplayName(stopIndex), stopsAway, enabled: true })
-            });
+            const res = await sendStopAlert(localStorage.getItem(PUSH_TOKEN_KEY), direction, stopIndex, stopsAway);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const saved = await res.json();
             const others = savedStops().filter(st => !(st.direction === direction && st.stopIndex === stopIndex));

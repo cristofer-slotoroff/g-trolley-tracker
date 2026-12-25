@@ -8,6 +8,7 @@
 // so overlapping tracker runs cannot double-send.
 
 import { apnsConfigFromEnv, sendPushes } from './apns.js';
+import { stopDisplayName } from './g-stops.js';
 import { inYard, placeVehicle, stopsUntil, boardingStop, tripRoutes, tripFrom, rideMinutes } from './position.js';
 
 // Calendar date in Philadelphia for a given instant, as YYYY-MM-DD.
@@ -203,7 +204,7 @@ export async function runAlerts({ supabase, pccObs, observedAt, recentMinutes = 
 // ---------------------------------------------------------------------------------------------
 
 
-export function stopAlertMessage({ vehicleId, distance, stopName, direction }) {
+export function stopAlertMessage({ vehicleId, distance, stopName, direction, waitingAt }) {
     const heading = direction === 'Eastbound' ? 'heading east' : 'heading west';
     const arrows = directionArrows(direction);
     let title;
@@ -211,8 +212,12 @@ export function stopAlertMessage({ vehicleId, distance, stopName, direction }) {
     else if (distance === 1) title = `PCC Trolley #${vehicleId} is 1 Stop Away`;
     else title = `PCC Trolley #${vehicleId} is ${distance} Stops Away`;
     if (arrows) title += ` ${arrows}`;
-    return { title, body: `${stopName}, ${heading}` };
+    // Between trips a car can sit at the end of the line for 15 minutes.
+    return { title, body: `${stopName}, ${heading}${waitingAt ? `. Waiting at ${waitingAt}` : ''}` };
 }
+
+// "3 stops away" is wrong a few minutes later, so a phone that was underground does not get it late.
+const STOP_ALERT_GOOD_FOR = 180;
 
 // Each trip's own stops from SEPTA, kept for half an hour. Without them the usual stop order stands in.
 const TRIP_KEPT_MS = 30 * 60 * 1000;
@@ -322,13 +327,13 @@ export async function runStopAlerts({ supabase, vehicles, observedAt, ahead }) {
                 return;
             }
 
-            const message = stopAlertMessage({ vehicleId: car.vehicle_id, distance, stopName: sub.stop_name, direction: sub.direction });
+            const message = stopAlertMessage({ vehicleId: car.vehicle_id, distance, stopName: sub.stop_name, direction: sub.direction, waitingAt: car.spot.waiting ? stopDisplayName(car.spot.near) : '' });
             const payload = {
                 aps: { alert: { title: message.title, body: message.body }, sound: 'default', 'thread-id': 'stop-alert', 'content-available': 1 },
                 type: 'stop_alert',
                 vehicles: [car.vehicle_id]
             };
-            const result = await sendPushes({ tokens: [sub.token], payload, config });
+            const result = await sendPushes({ tokens: [sub.token], payload, config, goodForSeconds: STOP_ALERT_GOOD_FOR });
             console.log(`Stop alerts: car ${car.vehicle_id} ${distance} stops from ${sub.stop_name} (${sub.direction}): sent ${result.sent}, failed ${result.failed}`, result.errors.slice(0, 2));
             if (result.unregistered.length) {
                 await supabase.from('push_subscriptions')
