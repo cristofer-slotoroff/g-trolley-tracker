@@ -2,7 +2,7 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
-## 2026-12-25 (12:50 PM, laptop): Directions, live cars on every line but the L and the B. Published. Start here next time.
+## 2026-12-25 (12:41 PM, laptop): Directions, live cars on every line but the L and the B. Published. Start here next time.
 
 Cris, with a picture of a T2 trip that said "Scheduled": "These T lines also should be showing real time vehicle locations." Then: "Please review to make sure real time vehicles are enabled for all lines except the L and the B" and "the T gps data is formatted like buses maybe?"
 
