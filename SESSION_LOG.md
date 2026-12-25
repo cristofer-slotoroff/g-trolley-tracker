@@ -2,7 +2,7 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
-## 2026-12-25 (11:10 AM, laptop): alerts come late or never, and only two show. Fixed on `new-first-screen`. NOT live, NOT at Apple.
+## 2026-12-25 (11:10 AM, laptop): alerts come late or never, and only two show. One-minute alerts published, build 7 to TestFlight. NOT sent for review.
 
 Cris, on build 6: "alerts now happen, but they are messed up. for one thing, it seems like i can only see two alerts at a time, and i set up several to alert me at 3 stops away, but i only got one that alerted me when it was one stop away"
 
@@ -15,7 +15,8 @@ Cris, on build 6: "alerts now happen, but they are messed up. for one thing, it 
 - Only two show: the other alerts sat under the tab bar. In the app the pencil now brings the bar to the top, so eight alerts fit on a 402 px screen. The title counts them: "My Alerts (8)".
 - Cost: 1,440 short runs a day. My estimate is 25 to 80 of the 3,000 Netlify credits a month on the Pro plan.
 - Checked with a stand-in database and a stand-in Apple: five saved stops, no repeats, wrong direction, past the stop, no trolley, only buses, a phone with alerts off, SEPTA down. The website opens with no errors at 402 and 1200 px.
-- Build 7 of 1.1.1 is archived and exported on the laptop (`build/export7`), with the same checks as build 6. Not uploaded.
+- Build 7 of 1.1.1 is archived and exported on the laptop (`build/export7`), with the same checks as build 6.
+- Cris: "Yes, both steps". Step 1 is this: publish the one-minute alerts and send build 7 to TestFlight. Step 2 is a look every 20 seconds, timed by the trolley database.
 - Netlify's pages do not say that a function may run every minute. Check that it does right after the publish.
 
 ## 2026-12-25 (10:45 AM, laptop): version 1.1.1, build 6, is in TestFlight. NOT sent for review.
