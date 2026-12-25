@@ -2,7 +2,20 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
-## 2026-12-25 (12:24 PM, laptop): version 1.1.1, build 8, is with Apple. Start here next time.
+## 2026-12-25 (12:50 PM, laptop): Directions, live cars on every line but the L and the B. Published. Start here next time.
+
+Cris, with a picture of a T2 trip that said "Scheduled": "These T lines also should be showing real time vehicle locations." Then: "Please review to make sure real time vehicles are enabled for all lines except the L and the B" and "the T gps data is formatted like buses maybe?"
+
+- Audit, car by car: Directions already showed every car SEPTA was tracking, 13 of 13 on D1, D2, M1, T1, T2, T3 and T5. T4 had no tracked car at all.
+- He is right that the T cars come through SEPTA's bus feed. They are listed as T1 to T5. The old numbers (10, 11, 13, 34, 36) are empty.
+- His 12:39 PM T2 (trip 970197) read "NO GPS" at SEPTA. Nothing on our side can show that car.
+- Fixed: a tracked car is now followed into its next trip, by SEPTA's own block number. The line reads "Live: #9045, finishing a trip". Its delay counts only if it gets back after its next start.
+- Fixed: Regional Rail said "Live" for every train of the day. It now says so only for trains SEPTA is tracking (TrainView), or that report a delay. The others read "Scheduled: Train #5337".
+- New words when SEPTA has a trip but no location: "Scheduled, no GPS from SEPTA". The L and the B still read "Scheduled".
+- The iPhone app gets this with its next version. 1.1.1 is already with Apple.
+- Version 1.1.1 now releases by itself once approved ("Yes but I did notice another issue").
+
+## 2026-12-25 (12:24 PM, laptop): version 1.1.1, build 8, is with Apple.
 
 Cris: "Yes, send to Apple", after trying build 8 on his phone.
 
@@ -11,7 +24,7 @@ Cris: "Yes, send to Apple", after trying build 8 on his phone.
 
 Next
 
-1. Apple's answer: `node native/store-page.mjs show 1.1.1`. Approved reads PENDING_DEVELOPER_RELEASE. Put it on sale only on his word. Until then riders on 1.1 cannot turn alerts on.
+1. Apple's answer: `node native/store-page.mjs show 1.1.1`. It goes on sale by itself once approved (his word, 12:34 PM). Until then riders on 1.1 cannot turn alerts on.
 2. A weekday rush hour: `node scripts/check-live-site.cjs <folder> 8`. The holiday noon check was good.
 3. A weekday morning: `node scripts/sync-septa-lines.mjs`, for the T3 line's missing far eastbound stops (Yeadon to Darby).
 4. After a few days: look at Netlify credits, now that alerts look every 20 seconds.

@@ -131,6 +131,10 @@ const scheduleAt = (stopId) => ask(`type=schedule&stop_id=${stopId}`, 60, (data)
 const runningOn = (route) => ask(`type=running&route=${route}`, 25, (data) => data.trips);
 // One trip's stops and scheduled times.
 const stopsOf = (trip) => ask(`type=trips&ids=${trip}`, 600, (data) => data.trips[trip] || []);
+// Several trips at once, with the block each belongs to: one car's work for the day.
+const plansOf = (ids) => ask(`type=trips&ids=${ids.join(',')}`, 600, (data) => ({ trips: data.trips, blocks: data.blocks || {} }));
+// Regional Rail trains on the move that SEPTA is tracking.
+const trackedTrains = () => ask('type=tracked', 25, (data) => (data.ok ? data.trains : null));
 
 // "20:58:00" on SEPTA's clock, which runs past 24:00 after midnight: the nearest such moment to now.
 function clockTime(text) {
@@ -142,6 +146,7 @@ const later = (time, minutes) => new Date(time.getTime() + minutes * 60000);
 
 // Departures of one line, one way, from one stop: [{ time, car, late }], soonest first. Null when SEPTA does not answer.
 // A tracked car counts at its real time, even after its scheduled one has gone by. Canceled trips are left out.
+// A trip that has not started is matched to the car that will run it, when that car is out finishing the one before.
 async function departuresOf(run, stopId) {
     const [schedule, running] = await Promise.all([scheduleAt(stopId), runningOn(run.route)]);
     if (!schedule) return null;
@@ -152,8 +157,9 @@ async function departuresOf(run, stopId) {
         listed.add(trip);
         const now = trips[trip];
         if (now?.canceled) continue;
-        out.push(now?.car ? { time: later(time, now.late), car: now.car, late: now.late } : { time });
+        out.push(now?.car ? { time: later(time, now.late), car: now.car, late: now.late } : { time, trip, noGps: !!now && !/^[BL]/.test(run.route) });
     }
+    await findNextCars(out.filter(departure => departure.trip), trips);
     await Promise.all(Object.entries(trips).filter(([trip, now]) => now.car && !now.canceled && now.way === run.way && !listed.has(trip)).map(async ([trip, now]) => {
         const stops = await stopsOf(trip) || [];
         const here = stops.findIndex(stop => stop[0] === stopId);
@@ -161,6 +167,27 @@ async function departuresOf(run, stopId) {
         out.push({ time: later(clockTime(stops[here][1]), now.late), car: now.car, late: now.late });
     }));
     return out.sort((a, b) => a.time - b.time);
+}
+
+// Finds the cars for trips still to start. SEPTA gives each car a block of trips; a car seen on one trip of a block runs the next.
+const TURNAROUND = 35; // the longest rest between two trips, in minutes. After more than that there is another trip in between.
+async function findNextCars(departures, trips) {
+    const cars = Object.entries(trips).filter(([, now]) => now.car && now.block);
+    const soon = departures.filter(departure => departure.time - Date.now() < 90 * 60000).slice(0, 8);
+    if (!cars.length || !soon.length) return;
+    const plans = await plansOf(soon.map(departure => departure.trip));
+    if (!plans) return;
+    await Promise.all(soon.map(async (departure) => {
+        const [before, now] = cars.find(([, car]) => String(car.block) === String(plans.blocks[departure.trip])) || [];
+        const stops = plans.trips[departure.trip];
+        const last = before && before !== departure.trip && stops?.length && (await stopsOf(before) || []).at(-1);
+        if (!last) return;
+        const starts = clockTime(stops[0][1]);
+        const rest = (starts - clockTime(last[1])) / 60000;
+        if (rest < 0 || rest > TURNAROUND) return;
+        const late = Math.max(0, Math.round(now.late - rest)); // it is late only if it gets back after its next start
+        Object.assign(departure, { car: now.car, late, time: later(departure.time, late), next: true });
+    }));
 }
 
 // The next train for a ride at or after a time: { leave, arrive, route, toward, about, car, late }. Null when none runs.
@@ -183,7 +210,7 @@ async function nextTrain(ride, after) {
         }
         if (!train || train.time - after > 90 * 60000) continue;
         const arrive = later(train.time, run.stops[off][2] - run.stops[on][2]);
-        if (!best || arrive < best.arrive) best = { leave: train.time, arrive, route: run.route, toward: run.stops[run.stops.length - 1][1], about: !!train.about, car: train.car, late: Math.round(train.late || 0) };
+        if (!best || arrive < best.arrive) best = { leave: train.time, arrive, route: run.route, toward: run.stops[run.stops.length - 1][1], about: !!train.about, car: train.car, late: Math.round(train.late || 0), next: train.next, noGps: train.noGps };
     }
     return best;
 }
@@ -201,12 +228,15 @@ function railTime(text) {
 // Direct Regional Rail trains between two stations, with SEPTA's live lateness.
 async function railTrains(from, to) {
     try {
-        const response = await appFetch(`${CONFIG.API_BASE}?type=nexttoarrive&origin=${encodeURIComponent(railName(from))}&dest=${encodeURIComponent(railName(to))}&count=5`);
+        const [response, tracked] = await Promise.all([
+            appFetch(`${CONFIG.API_BASE}?type=nexttoarrive&origin=${encodeURIComponent(railName(from))}&dest=${encodeURIComponent(railName(to))}&count=5`),
+            trackedTrains()
+        ]);
         const trains = response.ok ? await response.json() : [];
         return (Array.isArray(trains) ? trains : []).filter(t => t.isdirect === 'true').map(t => {
             const late = parseInt(t.orig_delay, 10) || 0;
             const shift = (time) => time && new Date(time.getTime() + late * 60000);
-            return { leave: shift(railTime(t.orig_departure_time)), arrive: shift(railTime(t.orig_arrival_time)), late, car: t.orig_train };
+            return { leave: shift(railTime(t.orig_departure_time)), arrive: shift(railTime(t.orig_arrival_time)), late, car: t.orig_train, waiting: !late && !!tracked && !tracked.includes(String(t.orig_train).replace(/\D/g, '')) };
         }).filter(t => t.leave && t.arrive && t.leave > new Date(Date.now() - 60000));
     } catch { return []; }
 }
@@ -352,9 +382,11 @@ function setRideFrom(lineId, station) {
     updateConnections();
 }
 
-// Live, with how it is doing, or only the timetable. SEPTA does not track the B or the L.
-function trainStatus({ letter, car, late, about }) {
-    if (!car) return `<small>${about ? 'Estimated' : 'Scheduled'}</small>`;
+// Live, with how it is doing, or only the timetable. SEPTA does not track the B or the L, and some cars elsewhere have no GPS.
+function trainStatus({ letter, car, late, about, next, noGps, waiting }) {
+    if (!car) return `<small>${about ? 'Estimated' : noGps ? 'Scheduled, no&nbsp;GPS from&nbsp;SEPTA' : 'Scheduled'}</small>`;
+    if (waiting) return `<small>Scheduled: Train #${car}</small>`;
+    if (next) return `<small class="live">Live: #${car}, finishing a&nbsp;trip${late > 0 ? `, ${late}&nbsp;min&nbsp;late` : ''}</small>`;
     return `<small class="live">Live: ${letter === 'RR' ? 'Train ' : ''}#${car}, ${late > 0 ? `${late}&nbsp;min&nbsp;late` : late < 0 ? `${-late}&nbsp;min&nbsp;early` : 'on&nbsp;time'}</small>`;
 }
 // A station's name stays on one line. The long ones may split on the narrowest phones only.

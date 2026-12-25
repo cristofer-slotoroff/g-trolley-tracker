@@ -6,11 +6,13 @@ exports.handler = async (event) => {
     const type = params.type || 'trolleys';
 
     // Each trip's stops and scheduled times, in order: ?type=trips&ids=967127,967128 (2026-12-23).
-    // { trips: { "967127": [["21044", "17:12:00"], ...] } }
+    // { trips: { "967127": [["21044", "17:12:00"], ...] }, blocks: { "967127": 9004 } }
+    // A block is one car's work for the day, so two trips with the same block are run by the same car (2026-12-25).
     // Trips on one line differ: some swing down to Frankford-Delaware and back, and SEPTA marks skipped stops.
     if (type === 'trips') {
         const ids = [...new Set(String(params.ids || '').split(',').filter(id => /^\d{1,12}$/.test(id)))].slice(0, 24);
         const trips = {};
+        const blocks = {};
         await Promise.all(ids.map(async (id) => {
             try {
                 const response = await fetch(`https://www3.septa.org/api/v2/trip-update/?trip_id=${id}`, {
@@ -19,6 +21,8 @@ exports.handler = async (event) => {
                 const data = response.ok ? await response.json() : null;
                 const stops = (data?.stop_times || []).filter(stop => !stop.is_skipped).map(stop => [String(stop.stop_id), stop.arrival_time]);
                 if (stops.length) trips[id] = stops;
+                const block = data?.trip?.real_time_block_id || data?.trip?.block_id;
+                if (block) blocks[id] = block;
             } catch (error) {
                 console.error('Trip', id, error.message); // the page falls back to the usual stop order
             }
@@ -30,11 +34,11 @@ exports.handler = async (event) => {
                 'Access-Control-Allow-Origin': '*',
                 'Cache-Control': 'public, max-age=300'
             },
-            body: JSON.stringify({ trips })
+            body: JSON.stringify({ trips, blocks })
         };
     }
 
-    // Trips on one line right now: ?type=running&route=T1 (2026-12-23). { ok, trips: { "968313": { way, car, late, next, canceled } } }
+    // Trips on one line right now: ?type=running&route=T1 (2026-12-23). { ok, trips: { "968313": { way, car, late, next, canceled, block } } }
     // car is null when SEPTA has no live position. The B and the L never have one. Canceled trips stay on SEPTA's schedule.
     if (type === 'running') {
         const route = /^[A-Z]\d$/.test(params.route || '') ? params.route : null;
@@ -50,7 +54,8 @@ exports.handler = async (event) => {
                 const live = trip.vehicle_id && trip.vehicle_id !== 'None' && trip.lat && Number(trip.delay) < 900;
                 trips[trip.trip_id] = {
                     way: trip.direction_id, canceled: trip.status === 'CANCELED', car: live ? String(trip.vehicle_id) : null,
-                    late: live ? Number(trip.delay) : 0, next: live && trip.next_stop_id ? String(trip.next_stop_id) : null
+                    late: live ? Number(trip.delay) : 0, next: live && trip.next_stop_id ? String(trip.next_stop_id) : null,
+                    block: trip.block_id || null
                 };
             }
         } catch (error) {
@@ -60,6 +65,26 @@ exports.handler = async (event) => {
             statusCode: 200,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=20' },
             body: JSON.stringify({ ok, trips })
+        };
+    }
+
+    // Regional Rail trains SEPTA is tracking right now: ?type=tracked (2026-12-25). { ok, trains: ["5329", ...] }
+    // Its train search says "On time" for every train of the day, so that alone does not make a train live.
+    if (type === 'tracked') {
+        let trains = null;
+        try {
+            const response = await fetch('https://www3.septa.org/api/TrainView/index.php', {
+                headers: { 'Accept': 'application/json', 'User-Agent': 'PCC-Trolley-Tracker/1.0' }
+            });
+            const data = response.ok ? await response.json() : null;
+            if (Array.isArray(data)) trains = data.filter(train => Number(train.late) < 900).map(train => String(train.trainno).replace(/\D/g, ''));
+        } catch (error) {
+            console.error('Tracked trains', error.message);
+        }
+        return {
+            statusCode: 200,
+            headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=20' },
+            body: JSON.stringify({ ok: !!trains, trains: trains || [] })
         };
     }
 
