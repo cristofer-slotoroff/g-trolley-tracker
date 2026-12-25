@@ -695,6 +695,9 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .bar-side.east small { justify-content: flex-end; }
 .bell { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .bar-side .bell { fill: currentColor; }
+.bar-side b .bell { width: 13px; height: 13px; margin-left: 4px; vertical-align: -1px; }
+.bar-side.east b .bell { margin: 0 4px 0 0; }
+.bar-side b { white-space: nowrap; }
 /* Opens and closes by height, so it folds away instead of vanishing. */
 .my-panel { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.25s ease, visibility 0.25s; }
 .my-panel.open { grid-template-rows: 1fr; visibility: visible; }
@@ -824,6 +827,8 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
     .stop-row:is(.here-west, .here-east) .stop-name { font-size: 0.86rem; padding: 0 4px; }
     .stop-row:is(.here-west, .here-east) .stop-name b { margin-left: 3px; padding: 1px 4px; }
     .my-bar b { font-size: 0.88rem; }
+    .bar-side b { font-size: 0.78rem; }
+    .bar-side b .bell { width: 10px; height: 10px; }
     .my-bar small { font-size: 0.64rem; }
     .alert-ways button { font-size: 0.85rem; }
 }

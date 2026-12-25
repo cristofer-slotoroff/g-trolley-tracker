@@ -1457,7 +1457,7 @@ function drawMyBar() {
         const away = !found ? 'None' : !found.stops ? 'Here Now' : `${found.stops} ${found.stops === 1 ? 'stop' : 'stops'}`;
         const bell = IS_NATIVE && alertsWanted() && alertFor(direction, stop) ? BELL : '';
         const board = stop === chosenStop ? '' : `<small>at ${plainStopName(stop)}</small>`;
-        sides[direction].innerHTML = `<small>${side === 'west' ? `&#9664; ${short}${time}${bell}` : `${bell}${short}${time} &#9654;`}</small><b>${away}</b>${board}`;
+        sides[direction].innerHTML = `<small>${side === 'west' ? `&#9664; ${short}${time}` : `${short}${time} &#9654;`}</small><b>${side === 'west' ? away + bell : bell + away}</b>${board}`;
     }
 }
 

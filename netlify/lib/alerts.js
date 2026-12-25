@@ -197,7 +197,8 @@ export async function runAlerts({ supabase, pccObs, observedAt, recentMinutes = 
 // Stop alerts (added 2026-08-16): "tell me when a PCC car is N stops from my stop, heading my way".
 // Any number of saved stops per phone (push_stop_alerts). Each car is alerted once per trip per saved stop
 // (push_stop_alerts_sent), so a car that lingers a few runs inside the window does not repeat.
-// Checked every minute by functions/stop-alerts.js. Every five minutes was too slow: a car covers three stops in
+// Checked every 20 seconds while a trolley is out (functions/stop-alerts-now.js, called by the database's timer) and
+// every minute in any case (functions/stop-alerts.js). Every five minutes was too slow: a car covers three stops in
 // about that time, so 4 of 10 "3 stops away" alerts never went out and most of the rest came late (2026-12-25).
 // ---------------------------------------------------------------------------------------------
 
@@ -232,10 +233,9 @@ async function loadTrips(ids) {
 }
 
 // Which saved stops each car is close enough to, counted as the page counts: by GPS, on the car's own trip.
-// A car half a minute from that point counts too: its position is about 20 seconds old, and the next look is a
-// minute away. On a recording of 2026-12-25 this gave the most alerts at the right stop and the fewest late ones.
-const LOOK_AHEAD_MINUTES = 0.5;
-export function stopAlertsDue(subs, vehicles) {
+// A car about to reach that point counts too: its position is some 20 seconds old, and the next look is still to
+// come. ahead: how many minutes from it. The best values come from a recording of 2026-12-25.
+export function stopAlertsDue(subs, vehicles, ahead = 0) {
     const cars = vehicles.map(v => ({ ...v, isPCC: true, tripId: v.trip, nextStopId: v.next_stop_id })); // trolleys only
     cars.forEach(placeVehicle);
     const due = [];
@@ -248,7 +248,7 @@ export function stopAlertsDue(subs, vehicles) {
             if (distance <= sub.stops_away) { due.push({ sub, car, distance }); continue; }
             if (distance !== sub.stops_away + 1 || car.spot.waiting) continue;
             const minutes = rideMinutes(car, car.step + car.ahead.indexOf(stop) - sub.stops_away);
-            if (minutes !== null && minutes <= LOOK_AHEAD_MINUTES) due.push({ sub, car, distance: sub.stops_away });
+            if (minutes !== null && minutes <= ahead) due.push({ sub, car, distance: sub.stops_away });
         }
     }
     return due;
@@ -272,7 +272,7 @@ export const trolleysIn = (cars) => cars.filter(car => isPCCTrolley(car.label)).
 }));
 
 // vehicles: what trolleysIn() returns.
-export async function runStopAlerts({ supabase, vehicles, observedAt }) {
+export async function runStopAlerts({ supabase, vehicles, observedAt, ahead }) {
     if (!vehicles || !vehicles.length) return;
     try {
         const config = apnsConfigFromEnv();
@@ -290,7 +290,7 @@ export async function runStopAlerts({ supabase, vehicles, observedAt }) {
         if (!subs || !subs.length) return;
 
         await loadTrips(vehicles.map(v => v.trip));
-        const due = stopAlertsDue(subs, vehicles);
+        const due = stopAlertsDue(subs, vehicles, ahead);
         if (!due.length) return;
 
         // Only send to phones whose subscription is still enabled for alerts at all.
@@ -338,5 +338,21 @@ export async function runStopAlerts({ supabase, vehicles, observedAt }) {
         }));
     } catch (err) {
         console.error('Stop alerts: unexpected error', err);
+    }
+}
+
+// One look at SEPTA's small G Line feed. The database is left alone unless a trolley is out.
+export async function lookAtTheLine(supabase, ahead) {
+    try {
+        const response = await fetch('https://www3.septa.org/api/TransitView/index.php?route=G1', {
+            headers: { 'Accept': 'application/json', 'User-Agent': 'PCC-Trolley-Tracker/1.0' }, signal: AbortSignal.timeout(8000)
+        });
+        if (!response.ok) throw new Error(`SEPTA answered ${response.status}`);
+        const vehicles = trolleysIn((await response.json()).bus || []);
+        await runStopAlerts({ supabase, vehicles, observedAt: new Date(), ahead });
+        return { statusCode: 200, body: JSON.stringify({ trolleys: vehicles.length }) };
+    } catch (error) {
+        console.error('Stop alerts: this look was skipped:', error.message);
+        return { statusCode: 500, body: '' };
     }
 }
