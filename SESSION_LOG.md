@@ -2,6 +2,31 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-25 (12:15 PM, laptop): the 20-second timer is on, build 8 is in TestFlight, the Trolley Riders page is a DRAFT
+
+Cris: "fix whatever needs to be fixed. get it all right before shipping. then yes turn it on"
+
+Alerts, live since 12:01 PM
+
+- A trolley sitting at the end of the line now says so: "Waiting at Girard Av & 63rd St".
+- A stop alert is dropped after three minutes. Before, a phone that was underground could get "3 Stops Away" up to an hour late.
+- A phone with a new push address (restored from a backup) sends its saved stops again. In the app from build 8 on. Tested with a stand-in server, also with the server down.
+- The timer is on in Supabase since 12:01:56 PM (`supabase/stop-alerts-timer.sql`): `pg_cron` and `pg_net` switched on, two timers added, no table of ours changed. First 13 runs: 0 failures, every answer 200. To stop it: `select cron.unschedule('stop-alerts-now');`.
+
+Arrival times, graded on real trolleys at last (`scripts/check-live-site.cjs`, 8 minutes, cars 2326 and 2332): 78 grades, typical miss 0.7 minutes, all within 2, none early by 2 or more. A holiday at noon, not rush hour.
+
+Cris: "can you also move the edit pencil so that it's dark against the white background and outside of the red button?"
+
+- Done. The red tag stays centered and the pencil stands to its right in dark ink. A long name shrinks until both fit, and "Frankford-Delaware" takes two lines. All 58 names checked at seven widths.
+
+Cris: "can we also fix the fellow trackers page? that top graphic is really confusing... phrased more human"
+
+- Draft on `new-first-screen`, website only: the tab and the title say Trolley Riders. The trolley carries the numbers: "All Time" on its sign, Page Visits and Unique Visitors in its two front windows, counting up as the page opens. "363 Came Back for More" stays below. Last 30 Days: Unique Visitors, Visits, Average Visitors Per Day.
+- The average is new: different visitors in each day, over 30 days, Philadelphia time. It is 11 today.
+- NOT published. It waits on his reaction to the picture. The pencil goes live on the website with it.
+
+Build 8 of 1.1.1 has everything above except the website page. Not sent for review.
+
 ## 2026-12-25 (11:55 AM, laptop): one-minute alerts are live, build 7 is in TestFlight, the 20-second step waits on one database change
 
 Cris: "How do we make them closer to real time?" and "Yes, both steps"
