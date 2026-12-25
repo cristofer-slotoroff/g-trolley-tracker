@@ -13,6 +13,10 @@
 [functions."pcc-tracker"]
   schedule = "*/5 * * * *"
 
+# Scheduled function: runs every minute to alert riders when a PCC trolley nears their stop
+[functions."stop-alerts"]
+  schedule = "* * * * *"
+
 # Scheduled function: runs daily at 4 AM Eastern to compute daily summary
 [functions."pcc-daily-summary"]
   schedule = "0 9 * * *"

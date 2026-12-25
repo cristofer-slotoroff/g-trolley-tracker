@@ -2,6 +2,18 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-25 (11:10 AM, laptop): alerts come late or never, and only two show. Fixed on `new-first-screen`. NOT live, NOT at Apple.
+
+Cris, on build 6: "alerts now happen, but they are messed up. for one thing, it seems like i can only see two alerts at a time, and i set up several to alert me at 3 stops away, but i only got one that alerted me when it was one stop away"
+
+- Late or missing: the server looked for trolleys every five minutes, and a trolley covers three stops in about that time. By SEPTA's own times, a "3 stops" alert came on time 20% of the time, late 40%, and never 40%. This has been so since August.
+- Fix: `stop-alerts.js` looks every minute, in SEPTA's small G Line feed, and leaves the database alone unless a trolley is out. By the same count: on time 79%, one stop late 21%, never 0%. The five-minute tracker no longer sends these alerts.
+- Only two show: the other alerts sat under the tab bar. In the app the pencil now brings the bar to the top, so eight alerts fit on a 402 px screen. The title counts them: "My Alerts (8)".
+- Cost: 1,440 short runs a day. My estimate is 25 to 80 of the 3,000 Netlify credits a month on the Pro plan.
+- Checked with a stand-in database and a stand-in Apple: five saved stops, no repeats, wrong direction, past the stop, no trolley, only buses, a phone with alerts off, SEPTA down. The website opens with no errors at 402 and 1200 px.
+- Build 7 of 1.1.1 is archived and exported on the laptop (`build/export7`), with the same checks as build 6. Not uploaded.
+- Netlify's pages do not say that a function may run every minute. Check that it does right after the publish.
+
 ## 2026-12-25 (10:45 AM, laptop): version 1.1.1, build 6, is in TestFlight. NOT sent for review.
 
 Cris: "Yes, upload it"

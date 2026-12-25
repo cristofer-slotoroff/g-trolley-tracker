@@ -1266,6 +1266,12 @@ function openMyStop(open) {
     syncStopPicker();
     drawMyBar();
     renderAlerts();
+    if (open && IS_NATIVE) {
+        // Bring the bar up to where it sticks, so every alert below it is on the screen. (2026-12-25: only two showed.)
+        const stick = document.getElementById('my-stick');
+        const below = stick.getBoundingClientRect().top - parseFloat(getComputedStyle(stick).top);
+        if (below > 1) window.scrollBy({ top: below, behavior: 'smooth' });
+    }
 }
 
 // On a phone the stops scroll sideways, west on the left. Three whole names show at rest and the middle
@@ -1654,6 +1660,8 @@ function renderAlerts() {
     const others = (on ? savedStops() : []).filter(saved => saved.stopIndex !== boardingStop(chosenStop, saved.direction)).map(({ id, direction, stopIndex, stopsAway }) => `
         <li><b>${plainStopName(stopIndex)}, ${direction === 'Westbound' ? 'WB' : 'EB'} at ${stopsAway} Stops</b><button type="button" onclick="removeStopAlert('${id}')">Remove</button></li>`);
     list.innerHTML = [...others, ...switches].join('');
+    const count = on ? savedStops().length + (o.first || o.each ? 1 : 0) : 0;
+    document.getElementById('alerts-title').textContent = count ? `My Alerts (${count})` : 'My Alerts';
     drawAlertAsk();
     drawMyBar();
 }

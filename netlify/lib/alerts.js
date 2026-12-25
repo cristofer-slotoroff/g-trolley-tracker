@@ -197,6 +197,8 @@ export async function runAlerts({ supabase, pccObs, observedAt, recentMinutes = 
 // Stop alerts (added 2026-08-16): "tell me when a PCC car is N stops from my stop, heading my way".
 // Any number of saved stops per phone (push_stop_alerts). Each car is alerted once per trip per saved stop
 // (push_stop_alerts_sent), so a car that lingers a few runs inside the window does not repeat.
+// Checked every minute by functions/stop-alerts.js. Every five minutes was too slow: a car covers three stops in
+// about that time, so 4 of 10 "3 stops away" alerts never went out and most of the rest came late (2026-12-25).
 // ---------------------------------------------------------------------------------------------
 
 
@@ -211,9 +213,11 @@ export function stopAlertMessage({ vehicleId, distance, stopName, direction }) {
     return { title, body: `${stopName}, ${heading}` };
 }
 
-// Each trip's own stops from SEPTA. Without them the usual stop order stands in.
+// Each trip's own stops from SEPTA, kept for half an hour. Without them the usual stop order stands in.
+const TRIP_KEPT_MS = 30 * 60 * 1000;
 async function loadTrips(ids) {
-    await Promise.all([...new Set(ids.map(String))].filter(id => /^\d{2,}$/.test(id)).map(async (id) => {
+    const needed = [...new Set(ids.map(String))].filter(id => /^\d{2,}$/.test(id) && !(Date.now() - tripRoutes.get(id)?.at < TRIP_KEPT_MS));
+    await Promise.all(needed.map(async (id) => {
         try {
             const response = await fetch(`https://www3.septa.org/api/v2/trip-update/?trip_id=${id}`, {
                 headers: { 'Accept': 'application/json', 'User-Agent': 'PCC-Trolley-Tracker/1.0' }, signal: AbortSignal.timeout(5000)
@@ -243,7 +247,24 @@ export function stopAlertsDue(subs, vehicles) {
     return due;
 }
 
-// vehicles: [{ vehicle_id, direction, destination, lat, lng, next_stop_id, trip }] for the PCC cars seen this run.
+// PCC cars have 4-digit numbers starting with 23.
+export const isPCCTrolley = (label) => /^23\d\d$/.test(String(label || ''));
+
+// Which way a car is going, by the sign on it (matches app.js).
+export function getDirection(destination) {
+    const dest = (destination || '').toUpperCase();
+    if (['RICHMOND', 'FISHTOWN', 'FRANKFORD', 'DELAWARE', 'WESTMORELAND'].some(d => dest.includes(d))) return 'Eastbound';
+    if (['63RD', 'PARKSIDE', '63'].some(d => dest.includes(d))) return 'Westbound';
+    return 'Unknown';
+}
+
+// SEPTA's list of G Line cars, down to the PCC cars and the fields the stop alerts need.
+export const trolleysIn = (cars) => cars.filter(car => isPCCTrolley(car.label)).map(car => ({
+    vehicle_id: String(car.label), direction: getDirection(car.destination), destination: car.destination,
+    lat: car.lat, lng: car.lng, next_stop_id: car.next_stop_id, trip: car.trip
+}));
+
+// vehicles: what trolleysIn() returns.
 export async function runStopAlerts({ supabase, vehicles, observedAt }) {
     if (!vehicles || !vehicles.length) return;
     try {
@@ -274,17 +295,24 @@ export async function runStopAlerts({ supabase, vehicles, observedAt }) {
             .eq('enabled', true);
         const liveTokens = new Set((live || []).map(r => r.token));
 
-        for (const { sub, car, distance } of due) {
-            if (!liveTokens.has(sub.token)) continue;
+        // Once per car per trip per saved stop. Fall back to a direction+hour key when SEPTA gives no trip id.
+        const tripKeyOf = (car) => (car.trip ? String(car.trip) : `${car.direction}:${observedAt.toISOString().slice(0, 13)}`);
+        const { data: sent } = await supabase
+            .from('push_stop_alerts_sent')
+            .select('stop_alert_id, vehicle_id, trip')
+            .in('stop_alert_id', [...new Set(due.map(d => d.sub.id))])
+            .in('trip', [...new Set(due.map(d => tripKeyOf(d.car)))]);
+        const done = new Set((sent || []).map(r => `${r.stop_alert_id}|${r.vehicle_id}|${r.trip}`));
 
-            // Once per car per trip per phone. Fall back to a direction+hour key when SEPTA gives no trip id.
-            const tripKey = car.trip ? String(car.trip) : `${car.direction}:${observedAt.toISOString().slice(0, 13)}`;
+        await Promise.all(due.map(async ({ sub, car, distance }) => {
+            const tripKey = tripKeyOf(car);
+            if (!liveTokens.has(sub.token) || done.has(`${sub.id}|${car.vehicle_id}|${tripKey}`)) return;
             const { error: claimErr } = await supabase
                 .from('push_stop_alerts_sent')
                 .insert({ token: sub.token, stop_alert_id: sub.id, vehicle_id: car.vehicle_id, trip: tripKey });
             if (claimErr) {
                 if (claimErr.code !== '23505') console.error('Stop alerts: claim failed', claimErr);
-                continue;
+                return;
             }
 
             const message = stopAlertMessage({ vehicleId: car.vehicle_id, distance, stopName: sub.stop_name, direction: sub.direction });
@@ -300,7 +328,7 @@ export async function runStopAlerts({ supabase, vehicles, observedAt }) {
                     .update({ enabled: false, last_error: 'unregistered', updated_at: new Date().toISOString() })
                     .in('token', result.unregistered);
             }
-        }
+        }));
     } catch (err) {
         console.error('Stop alerts: unexpected error', err);
     }

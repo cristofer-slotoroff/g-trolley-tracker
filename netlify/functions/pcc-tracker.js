@@ -2,36 +2,13 @@
 // Runs every 5 minutes, records active PCC trolleys AND buses to Supabase
 
 import { createClient } from '@supabase/supabase-js';
-import { runAlerts, runStopAlerts } from '../lib/alerts.js';
+import { runAlerts, isPCCTrolley, getDirection } from '../lib/alerts.js';
 
 // Initialize Supabase client
 const supabase = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_SERVICE_KEY
 );
-
-// PCC trolley detection logic (matches app.js)
-// PCC cars have 4-digit IDs starting with "23" (e.g., 2322, 2347)
-function isPCCTrolley(label) {
-    return label && label.startsWith('23') && label.length === 4;
-}
-
-// Direction detection based on destination (matches app.js logic)
-function getDirection(destination) {
-    const dest = (destination || '').toUpperCase();
-
-    // Eastbound destinations (toward Richmond/Delaware River)
-    if (['RICHMOND', 'FISHTOWN', 'FRANKFORD', 'DELAWARE', 'WESTMORELAND'].some(d => dest.includes(d))) {
-        return 'Eastbound';
-    }
-
-    // Westbound destinations (toward 63rd St)
-    if (['63RD', 'PARKSIDE', '63'].some(d => dest.includes(d))) {
-        return 'Westbound';
-    }
-
-    return 'Unknown';
-}
 
 export const handler = async (event) => {
     const startTime = new Date();
@@ -61,7 +38,6 @@ export const handler = async (event) => {
 
         const data = await response.json();
         const observations = [];
-        const alertVehicles = []; // PCC cars with the fields the stop alerts need (not stored)
         const observedAt = startTime;
 
         // Process routes array from API response
@@ -99,17 +75,6 @@ export const handler = async (event) => {
                     next_stop_sequence: vehicle.next_stop_sequence || null,
                     late_minutes: vehicle.late || 0
                 });
-                if (isPCCTrolley(label)) {
-                    alertVehicles.push({
-                        vehicle_id: label,
-                        direction: getDirection(vehicle.destination),
-                        destination: vehicle.destination,
-                        lat: vehicle.lat,
-                        lng: vehicle.lng,
-                        next_stop_id: vehicle.next_stop_id,
-                        trip: vehicle.trip
-                    });
-                }
             }
         }
 
@@ -119,8 +84,8 @@ export const handler = async (event) => {
         console.log(`PCC Tracker: Found ${pccObs.length} PCC trolleys, ${busObs.length} buses`);
 
         // Alert decisions run before this run's sample is saved, so "earlier today" excludes it. See lib/alerts.js.
+        // Alerts at a rider's stop run every minute, in stop-alerts.js.
         await runAlerts({ supabase, pccObs, observedAt });
-        await runStopAlerts({ supabase, vehicles: alertVehicles, observedAt });
 
         // Always record a sample (even if nothing found) to track gaps/uptime
         const sampleRecord = {
