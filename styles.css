@@ -684,10 +684,14 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
 .my-bar b { display: block; font-size: 1rem; font-weight: 800; line-height: 1.15; }
 /* My stop wears the same maroon tag here, in the picker and on the line, centered over the stop names. */
 .bar-stop { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px 4px 6px; border: 0; background: none; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
-.bar-tag { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 3px 9px 3px 11px; border-radius: 7px; background: var(--plate-red); color: #fff; white-space: nowrap; }
-.bar-tag svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.my-bar .bar-tag.long { gap: 5px; padding: 4px 7px; }
-.my-bar .bar-tag.long b { font-size: 0.78rem; }
+.bar-tag { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 11px; border-radius: 7px; background: var(--plate-red); color: #fff; white-space: nowrap; }
+/* The tag stays in the middle, over the stop names. The pencil stands beside it, dark on the light bar. */
+.bar-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(21px, 1fr); align-items: center; width: 100%; }
+.bar-pick .bar-tag { grid-column: 2; padding: 3px calc(18px * var(--fit, 1) - 7px); }
+.my-bar .bar-pick b { font-size: calc(1rem * var(--fit, 1)); }
+.bar-tag.two-lines { white-space: normal; text-align: center; }
+.my-bar .bar-tag.two-lines b { line-height: 1; }
+.bar-pick svg { width: 16px; height: 16px; margin-left: 5px; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 /* Each side sits over its own lane of the line below. */
 .bar-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 104px; padding: 5px 9px; font-variant-numeric: tabular-nums; }
 .bar-side.west { background: var(--west); color: var(--ink); }
@@ -815,10 +819,8 @@ h2.tile-head, strong.tile-head { display: flex; justify-content: center; margin:
     .way b { font-size: 0.95rem; }
     .way span { font-size: 0.78rem; }
     .bar-side { width: 84px; padding: 5px 7px; }
-    .bar-tag { gap: 5px; padding: 3px 7px; }
-    .my-bar .bar-tag.long { padding: 4px; }
-    .my-bar .bar-tag.long b { font-size: 0.66rem; }
-    .bar-tag.long svg { display: none; }
+    .bar-pick { grid-template-columns: minmax(0, 1fr) auto minmax(16px, 1fr); }
+    .bar-pick svg { width: 13px; height: 13px; margin-left: 3px; }
     .rider { height: 64px; top: calc(50% - 40px + var(--off)); }
     .who.west { padding-left: calc(17px + var(--more) * 40px); }
     .who.east { padding-right: calc(17px + var(--more) * 40px); }
@@ -1040,22 +1042,22 @@ div.record > strong { grid-column: 2 / 4; }
     .record .little-trolleys img { height: 36px; }
 }
 
-/* ---------- Fellow Trackers (2026-12-23, website only) ---------- */
-.crowd { margin-top: 12px; padding: 10px 10px 12px; border-radius: 12px; background: linear-gradient(var(--sky) 80px, var(--band) 0); text-align: center; }
-.stat-tile > .crowd > img { display: block; height: 96px; width: auto; margin: 0 auto 8px; }
-.crowd div { display: flex; justify-content: space-evenly; max-width: 440px; margin: 0 auto 7px; }
-.crowd div:nth-of-type(1) { padding: 0 8px; }
-/* One person: a head and shoulders. */
-.crowd i, .crowd-key i { position: relative; display: inline-block; width: 11px; height: 26px; color: var(--east); }
-.crowd i::before, .crowd-key i::before { content: ""; position: absolute; top: 0; left: 1.5px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.crowd i::after, .crowd-key i::after { content: ""; position: absolute; top: 9.5px; left: 0; right: 0; bottom: 0; border-radius: 5px 5px 2px 2px; background: currentColor; }
-.crowd i:nth-child(3n) { transform: translateY(2px); }
-.crowd i:nth-child(5n + 1) { transform: translateY(-2px); }
-:is(.crowd, .crowd-key) i.back { color: var(--plate-red); }
-.crowd-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 11px 0 0; font-size: 0.88rem; font-weight: 700; }
-.crowd-key span { display: inline-flex; align-items: center; gap: 7px; }
-.crowd-key i { height: 22px; }
+/* ---------- Trolley Riders (2026-12-25, website only) ---------- */
+/* The wire runs along the top, the pole reaches it, and the numbers ride in the front windows. */
+.riders-scene { margin-top: 12px; padding: 0 10px; border-top: 3px solid var(--ink); border-radius: 3px 3px 12px 12px; background: linear-gradient(var(--sky) 62%, var(--band) 0); }
+.riders-trolley { position: relative; container-type: inline-size; width: min(100%, 320px); margin: 0 auto; }
+.riders-trolley img { display: block; width: 100%; height: auto; }
+.riders-trolley > :not(img) { position: absolute; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink); text-align: center; }
+/* Places on the drawing, 377 by 480: the sign and the two panes. */
+.riders-trolley strong { left: 26.3%; top: 32.3%; width: 47.6%; height: 6.2%; font-size: 5cqw; font-weight: 800; line-height: 1; white-space: nowrap; }
+.riders-trolley p { top: 41%; width: 30.8%; height: 19.6%; }
+.riders-trolley .left { left: 18.5%; }
+.riders-trolley .right { left: 51.1%; }
+.riders-trolley p b { font-size: min(8.2cqw, 46cqw / var(--digits)); font-weight: 800; line-height: 1.05; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.riders-trolley p span { max-width: 8ch; font-size: 3.9cqw; font-weight: 700; line-height: 1.1; }
+.riders-back { margin: 12px 0 0; color: var(--ink); font-size: 1rem; font-weight: 700; text-align: center; }
+.riders-back b { font-size: 1.35rem; font-weight: 800; }
+.big-facts.three { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .fellow-page .panel-done + .panel-done { margin-top: 0; }
 #fellow-share-status:empty { display: none; }
 body[data-screen="fellow"] footer .share-row { display: none; } /* both share buttons are in the tile */
-@media (max-width: 359px) { .crowd { padding: 8px 5px 10px; } .crowd i { width: 9px; height: 22px; } .crowd i::before { left: 1px; width: 7px; height: 7px; } .crowd i::after { top: 8px; } }

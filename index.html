@@ -87,7 +87,7 @@
                 <p class="bar-side west" id="bar-west" aria-live="polite" hidden></p>
                 <button type="button" class="bar-stop" id="bar-edit" aria-expanded="false" aria-controls="my-panel" onclick="openMyStop(!myStopOpen)">
                     <small id="bar-label"></small>
-                    <span class="bar-tag" id="bar-tag"><b id="bar-name">Choose My Stop</b><svg viewBox="0 0 24 24" role="img" aria-label="Edit"><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19z"/><path d="M14 6l4 4"/></svg></span>
+                    <span class="bar-pick" id="bar-pick"><span class="bar-tag" id="bar-tag"><b id="bar-name">Choose My Stop</b></span><svg viewBox="0 0 24 24" role="img" aria-label="Edit"><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19z"/><path d="M14 6l4 4"/></svg></span>
                 </button>
                 <p class="bar-side east" id="bar-east" aria-live="polite" hidden></p>
             </div>
@@ -142,7 +142,7 @@
         <div id="stats-page" data-tab="stats"></div>
 
         <!-- Station Selector -->
-        <!-- Fellow Philly Trolley Trackers (2026-09-16): web only. Live visitor
+        <!-- Trolley Riders (2026-09-16, renamed 2026-12-25): web only. Live visitor
              counts from this free site, plus a share button for the free tracker.
              The iPhone app never shows this (body.native hides .web-only). -->
         <div class="web-only fellow-page" data-tab="fellow">
@@ -183,7 +183,7 @@
         <button type="button" class="site-tab" data-tab="now" role="tab" onclick="showTab('now')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-3M16 21l-2-3"/></svg>Running Now</button>
         <button type="button" class="site-tab" data-tab="ride" role="tab" onclick="showTab('ride')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Directions</button>
         <button type="button" class="site-tab" data-tab="stats" role="tab" onclick="showTab('stats')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-9M12 20V4M19 20v-6"/></svg>Analytics</button>
-        <button type="button" class="site-tab web-only" data-tab="fellow" role="tab" onclick="showTab('fellow')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/></svg>Fellow Trackers</button>
+        <button type="button" class="site-tab web-only" data-tab="fellow" role="tab" onclick="showTab('fellow')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/></svg>Trolley Riders</button>
     </nav>
 
     <script src="septa_lines.js"></script>

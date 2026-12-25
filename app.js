@@ -1441,7 +1441,6 @@ function drawMyBar() {
     if (!sides.Westbound) return;
     const picked = localStorage.getItem(CHOSEN_STOP_KEY) !== null || myStopOpen;
     document.getElementById('bar-name').textContent = picked ? plainStopName(chosenStop) : 'Choose My Stop';
-    document.getElementById('bar-tag').classList.toggle('long', picked && plainStopName(chosenStop).length > 14);
     const vehicles = lineView?.counted;
     const answer = !!vehicles && picked;
     // "Next" is said once, for both sides.
@@ -1459,7 +1458,21 @@ function drawMyBar() {
         const board = stop === chosenStop ? '' : `<small>at ${plainStopName(stop)}</small>`;
         sides[direction].innerHTML = `<small>${side === 'west' ? `&#9664; ${short}${time}` : `${short}${time} &#9654;`}</small><b>${side === 'west' ? away + bell : bell + away}</b>${board}`;
     }
+    fitBarName();
 }
+
+// A long stop name gets smaller until it and the pencil fit between the two sides. "Frankford-Delaware" takes two lines.
+function fitBarName() {
+    const pick = document.getElementById('bar-pick');
+    const tag = document.getElementById('bar-tag');
+    const twoLines = tag.textContent.includes('-');
+    for (let size = 1; size >= 0.6; size -= 0.05) {
+        pick.style.setProperty('--fit', size.toFixed(2));
+        tag.classList.toggle('two-lines', twoLines && size < 0.8);
+        if (pick.scrollWidth <= pick.clientWidth) break;
+    }
+}
+new ResizeObserver(() => requestAnimationFrame(fitBarName)).observe(document.getElementById('bar-pick'));
 
 // Every stop from 63rd St down to Westmoreland. A car rides its lane beside the stop it is at or nearest,
 // drawn a little above or below when it is between two, and that stop's row lights up in the lane's color.
@@ -1910,7 +1923,7 @@ async function sharePhillyTrolleys() {
 }
 
 // ---------- Tabs along the bottom (website 2026-09-16, iPhone app 2026-12-22). ----------
-// One screen per job. Fellow Trackers shows only on the website. Alerts sit in the Choose a Stop tile in the iPhone app.
+// One screen per job. Trolley Riders shows only on the website. Alerts sit in the Choose a Stop tile in the iPhone app.
 const TAB_KEY = 'site_tab';
 function showTab(name) {
     document.querySelectorAll('[data-tab]').forEach((el) => {
@@ -1946,39 +1959,51 @@ function showTab(name) {
     showTab(['now', 'ride', 'stats', 'fellow'].includes(saved) ? saved : 'now');
 })();
 
-// ---------- Fellow Philly Trolley Trackers (added 2026-09-16). WEB ONLY. ----------
+// ---------- Trolley Riders, once Fellow Philly Trolley Trackers (added 2026-09-16). WEB ONLY. ----------
 // Shows live visitor counts from this site's own visit log (visitor-stats
 // function, cached an hour) and shares the free tracker's URL. The native app
 // never runs this: IS_NATIVE returns early and body.native hides the card.
 const FELLOW_SHARE_TEXT = "Free Philly Trolley Tracker: see where SEPTA's vintage PCC Trolleys are running right now.";
 
-// The seven public numbers as one crowd at the trolley stop. Each little person is the same round number of
-// trackers, so the crowd grows with the real count. The ones in red came back. (Redrawn 2026-12-23.)
+// The trolley carries the all-time numbers in its two front windows. They count up as the page opens.
+// (Words and numbers by Cris, 2026-12-25. It replaced a crowd of little people that nobody could read.)
 function renderFellowTrackers(s) {
-    const people = Number(s.visitorsAllTime) || 0;
-    const back = Number(s.returningVisitors) || 0;
     const box = document.getElementById('fellow-stats');
-    if (!box || !people) return;
-    const each = [1, 2, 5, 10, 20, 25, 40, 50, 100, 200, 250, 400, 500, 1000, 2000, 2500, 5000].find(size => people / size <= 42) || Math.ceil(people / 40);
-    const crowd = Math.max(1, Math.round(people / each));
-    const red = Math.min(crowd, Math.round(back / each));
-    const fans = Array.from({ length: crowd }, (_, i) => `<i${Math.floor((i + 1) * red / crowd) > Math.floor(i * red / crowd) ? ' class="back"' : ''}></i>`);
-    const front = Math.ceil(crowd / 2);
+    if (!box || !Number(s.visitorsAllTime)) return;
     const count = (value) => Number(value).toLocaleString('en-US');
+    const pane = (side, value, label) => `<p class="${side}" style="--digits:${count(value).length}"><b data-count="${Number(value)}">${count(value)}</b><span>${label}</span></p>`;
     const fact = (value, label) => `<p class="big-fact"><b>${count(value)}</b><span>${label}</span></p>`;
+    const daily = Math.round(s.visitorsPerDay30);
     box.innerHTML = `
         <section class="now-card stat-tile">
-            <h2 class="tile-head">Fellow Philly Trolley Trackers</h2>
+            <h2 class="tile-head">Trolley Riders</h2>
             <p class="stat-note">Philly &lt;3s PCC Trolleys. Check the Stats:</p>
-            <div class="crowd" aria-hidden="true"><img src="${VEHICLE_ART.pcc}" alt=""><div>${fans.slice(front).join('')}</div><div>${fans.slice(0, front).join('')}</div></div>
-            <p class="crowd-key"><span><i></i>Each person is ${each === 1 ? '1 tracker' : `${count(each)} trackers`}</span><span><i class="back"></i>Came back for more: ${count(back)}, or ${Math.round(back / people * 100)}%</span></p>
-            <div class="big-facts">${fact(people, 'Trackers, All Time')}${fact(s.visitsAllTime, 'Visits, All Time')}</div>
+            <div class="riders-scene"><div class="riders-trolley">
+                <img src="${VEHICLE_ART.pcc}" alt="">
+                <strong>All Time</strong>
+                ${pane('left', s.visitsAllTime, 'Page Visits')}${pane('right', s.visitorsAllTime, 'Unique Visitors')}
+            </div></div>
+            <p class="riders-back"><b>${count(s.returningVisitors)}</b> Came Back for More</p>
         </section>
         <section class="now-card stat-tile">
             <h2 class="tile-head">Last 30 Days</h2>
-            <div class="big-facts">${fact(s.visitors30Days, 'Trackers')}${fact(s.visits30Days, `Visits, about ${Math.round(s.visitsPerDay30)} a day`)}</div>
+            <div class="big-facts${daily ? ' three' : ''}">${fact(s.visitors30Days, 'Unique Visitors')}${fact(s.visits30Days, 'Visits')}${daily ? fact(daily, 'Average Visitors Per Day') : ''}</div>
         </section>`;
+    if (document.body.dataset.screen === 'fellow') countUp();
 }
+
+function countUp() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const started = performance.now();
+    const numbers = [...document.querySelectorAll('.riders-trolley [data-count]')];
+    const step = (now) => {
+        const part = Math.min(1, Math.max(0, (now - started) / 900));
+        for (const el of numbers) el.textContent = Math.round(el.dataset.count * (1 - (1 - part) ** 3)).toLocaleString('en-US');
+        if (part < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+document.addEventListener('screen', () => { if (document.body.dataset.screen === 'fellow') countUp(); });
 
 async function shareFreeTracker() {
     const status = document.getElementById('fellow-share-status');

@@ -22,4 +22,9 @@ pole = Image.new('RGBA', art.size, (0, 0, 0, 0))
 pole.paste(layer.resize((w, ROOF + 4), Image.LANCZOS), (0, 0))
 body = art.copy()
 body.paste((0, 0, 0, 0), (0, 0, w, ROOF))
+# Two faint specks beside the car, left over from the first cut-out.
+px = body.load()
+for y in range(350, 370):
+    for x in [*range(0, 37), *range(341, w)]:
+        px[x, y] = (0, 0, 0, 0)
 Image.alpha_composite(pole, body).save(G / 'trolley-front-dark-pole.png', optimize=True)
