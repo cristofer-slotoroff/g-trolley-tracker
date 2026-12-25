@@ -123,7 +123,7 @@ Claude: capture store screenshots during service hours (weekday, about 10am to 4
 
 ## How to run the app (for reference)
 
-1. `cd native && ./build-www.sh && npx cap sync ios`
+1. `cd native && ./build-www.sh && npm install --no-save typescript@5 && npx cap sync ios`
 2. `npx cap open ios` (opens Xcode), pick an iPhone simulator, press Run.
 3. Web changes: rerun step 1 and Run again. Function changes: just push to GitHub; the app calls the live site.
 

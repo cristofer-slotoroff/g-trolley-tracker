@@ -3,6 +3,8 @@ import Capacitor
 import WebKit
 import WidgetKit
 import Security
+import PushNotificationsPlugin
+import SharePlugin
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -36,6 +38,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 class TrolleyViewController: CAPBridgeViewController, WKScriptMessageHandler {
     override func capacitorDidLoad() {
         webView?.configuration.userContentController.add(self, name: "myStop")
+        // Capacitor finds these by a list in capacitor.config.json, a file the build makes and git does not keep.
+        // Version 1.1 shipped without them, so every alert button failed (2026-12-25). The app now brings its own.
+        if bridge?.plugin(withName: "PushNotifications") == nil { bridge?.registerPluginInstance(PushNotificationsPlugin()) }
+        if bridge?.plugin(withName: "Share") == nil { bridge?.registerPluginInstance(SharePlugin()) }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

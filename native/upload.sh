@@ -11,6 +11,8 @@ ISSUER="$(cat "$ISSUER_FILE" 2>/dev/null || true)"
 EXPORT="${1:-$(ls -td build/export*/ | head -1 | xargs basename)}"
 IPA="build/$EXPORT/App.ipa"
 [ -f "$IPA" ] || { echo "No IPA at $IPA"; exit 1; }
+# Version 1.1 reached the App Store without its alerts, because this list was missing (2026-12-25). Never again.
+unzip -p "$IPA" 'Payload/App.app/capacitor.config.json' | grep -q PushNotificationsPlugin || { echo "STOPPED: this build has no alerts. Run build-www.sh and npx cap sync ios, then archive again."; exit 1; }
 echo "Uploading $IPA"
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun altool --upload-app -f "$IPA" -t ios --apiKey PWRCG89KNQ --apiIssuer "$ISSUER" 2>&1 | grep -vi "^$" | tail -8

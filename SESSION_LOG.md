@@ -2,6 +2,18 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-25 (10:30 AM, mini): alerts are broken in version 1.1 on the App Store. Version 1.1.1 fixes them. NOT with Apple yet.
+
+Cris: "I just downloaded the released and updated and approved Philly trolleys app and the alerts don't work. You need to fix asap"
+
+- What riders see: every alert button says "Alerts work in the iPhone app." Nobody can turn alerts on in 1.1.
+- Cause, reproduced: the app finds its alert part by a list (`packageClassList`) in `capacitor.config.json`, a file the build makes and git does not keep. With the list missing, the simulator shows Cris's exact screen. With it, alerts work.
+- Not yet known: how the list went missing from the laptop's build 5. `npx cap copy` and `npx cap sync` both write it.
+- Fix: `SceneDelegate.swift` adds the alert part and the Share part by itself when the list is missing. `upload.sh` stops a build that has no list. Version 1.1.1, build 6.
+- Checked on the iPhone 18 Pro simulator, Release build, list removed on purpose: permission prompt, sign-up and stop alert saved to a stand-in server, a test alert arrives. The normal build also asks for permission.
+- NOT checked: a real iPhone. Try 1.1.1 through TestFlight and turn an alert on before it goes to review.
+- Next: archive, sign and upload on the laptop (the mini has no certificate), then review. Sending to Apple needs Cris's word.
+
 ## 2026-12-24 (10:15 AM, laptop): CLOSE OUT. Start here next time.
 
 Cris: "fantastic work on this."
