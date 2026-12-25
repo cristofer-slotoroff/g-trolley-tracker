@@ -2,6 +2,17 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-25 (10:45 AM, laptop): version 1.1.1, build 6, is in TestFlight. NOT sent for review.
+
+Cris: "Yes, upload it"
+
+- Apple took it with no errors. TestFlight shows build 6 as ready for the group "Cris (internal)". Version 1.1 is still the one on sale.
+- Checked in the finished file before the upload: app and widget both 1.1.1 build 6, the alert list is there, alerts are set to production, the signature is good.
+- How the list went missing from build 5: this laptop ran `npx cap copy ios 2>&1 | head -1`. `head -1` closes after one line, which kills the copy right after it writes the settings file and before it adds the list. Tried three times in a throwaway copy: gone all three times. The same command run to the end keeps the list.
+- Rule: never cut `cap copy` or `cap sync` short with `head`. Send the output to a file, or use `tail`.
+- NOT checked: an alert on a real iPhone with 1.1.1.
+- Next: Cris updates in TestFlight, turns an alert on, and gets one. Then review, on his word.
+
 ## 2026-12-25 (10:30 AM, mini): alerts are broken in version 1.1 on the App Store. Version 1.1.1 fixes them. NOT with Apple yet.
 
 Cris: "I just downloaded the released and updated and approved Philly trolleys app and the alerts don't work. You need to fix asap"
