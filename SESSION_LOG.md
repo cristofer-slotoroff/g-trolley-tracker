@@ -2,7 +2,7 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
-## 2026-12-25 (12:15 PM, laptop): the 20-second timer is on, build 8 is in TestFlight, the Trolley Riders page is a DRAFT
+## 2026-12-25 (12:15 PM, laptop): the 20-second timer is on, build 8 is in TestFlight, the Trolley Riders page is live
 
 Cris: "fix whatever needs to be fixed. get it all right before shipping. then yes turn it on"
 
@@ -25,7 +25,7 @@ Cris: "can we also fix the fellow trackers page? that top graphic is really conf
 - The average is new: different visitors in each day, over 30 days, Philadelphia time. It is 11 today.
 - Second look, 12:20 PM. Cris: "general concept though is great", "Repeat Visitors", "Trolley Tracker Stats" on the sign, better formatted numbers, and the front page's rails, wire and motion.
 - Now: big maroon numbers with a dark card along the bottom of each window, a dark sign with gold letters, 363 Repeat Visitors below in the same style as the other counts. The wire, the cross wires, the spark, the rattle and the light on the rails are the front page's own drawing, copied by code, so a change there shows here too. A phone set to Reduce Motion keeps only the light on the rails.
-- NOT published. It waits on his word. The pencil goes live on the website with it. After the publish, look at the page in Safari on the simulated iPhone: only Chrome has been checked.
+- Published on his word, "Yes, publish it", with the pencil. After the publish, look at the page in Safari on the simulated iPhone: only Chrome has been checked.
 
 Build 8 of 1.1.1 has everything above except the website page. Not sent for review.
 
