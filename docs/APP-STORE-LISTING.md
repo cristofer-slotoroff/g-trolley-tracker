@@ -44,8 +44,9 @@ Philly Trolleys is an independent project made in Philadelphia. It is not affili
 ## What's New, version 1.1.1 (draft, not sent)
 
 ```
-Alerts work again.
-If you turned them on in an earlier version, open the app once after this update.
+Alerts work again, and they come on time.
+See every alert you set in one place.
+If you turned alerts on in an earlier version, open the app once after this update.
 ```
 
 ## What's New, version 1.1 (sent to Apple 2026-12-24)

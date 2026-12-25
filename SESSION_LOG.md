@@ -25,9 +25,16 @@ Cris: "can we also fix the fellow trackers page? that top graphic is really conf
 - The average is new: different visitors in each day, over 30 days, Philadelphia time. It is 11 today.
 - Second look, 12:20 PM. Cris: "general concept though is great", "Repeat Visitors", "Trolley Tracker Stats" on the sign, better formatted numbers, and the front page's rails, wire and motion.
 - Now: big maroon numbers with a dark card along the bottom of each window, a dark sign with gold letters, 363 Repeat Visitors below in the same style as the other counts. The wire, the cross wires, the spark, the rattle and the light on the rails are the front page's own drawing, copied by code, so a change there shows here too. A phone set to Reduce Motion keeps only the light on the rails.
-- Published on his word, "Yes, publish it", with the pencil. After the publish, look at the page in Safari on the simulated iPhone: only Chrome has been checked.
+- Published at 12:21 PM on his word, "Yes, publish it", with the pencil. Checked live in Chrome and in Safari on the simulated iPhone.
 
 Build 8 of 1.1.1 has everything above except the website page. Not sent for review.
+
+Next, for the App Store (he asked at 12:22 PM)
+
+1. Cris tries build 8 on his phone and gets a real alert.
+2. On his word: `node native/store-page.mjs fill 1.1.1 8`, then `show 1.1.1`, then `submit 1.1.1`. The What's New words are in `docs/APP-STORE-LISTING.md`, a draft he has not approved yet.
+3. Apple reviews it. Version 1.1 took less than a day.
+4. Release is manual, on his word.
 
 ## 2026-12-25 (11:55 AM, laptop): one-minute alerts are live, build 7 is in TestFlight, the 20-second step waits on one database change
 
