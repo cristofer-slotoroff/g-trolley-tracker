@@ -8,7 +8,7 @@
 // so overlapping tracker runs cannot double-send.
 
 import { apnsConfigFromEnv, sendPushes } from './apns.js';
-import { inYard, placeVehicle, stopsUntil, boardingStop, tripRoutes, tripFrom } from './position.js';
+import { inYard, placeVehicle, stopsUntil, boardingStop, tripRoutes, tripFrom, rideMinutes } from './position.js';
 
 // Calendar date in Philadelphia for a given instant, as YYYY-MM-DD.
 export function easternDateString(date) {
@@ -232,6 +232,9 @@ async function loadTrips(ids) {
 }
 
 // Which saved stops each car is close enough to, counted as the page counts: by GPS, on the car's own trip.
+// A car half a minute from that point counts too: its position is about 20 seconds old, and the next look is a
+// minute away. On a recording of 2026-12-25 this gave the most alerts at the right stop and the fewest late ones.
+const LOOK_AHEAD_MINUTES = 0.5;
 export function stopAlertsDue(subs, vehicles) {
     const cars = vehicles.map(v => ({ ...v, isPCC: true, tripId: v.trip, nextStopId: v.next_stop_id })); // trolleys only
     cars.forEach(placeVehicle);
@@ -241,7 +244,11 @@ export function stopAlertsDue(subs, vehicles) {
         for (const car of cars) {
             if (!car.spot || car.direction !== sub.direction) continue;
             const distance = stopsUntil(car, stop);
-            if (distance !== null && distance <= sub.stops_away) due.push({ sub, car, distance });
+            if (distance === null) continue;
+            if (distance <= sub.stops_away) { due.push({ sub, car, distance }); continue; }
+            if (distance !== sub.stops_away + 1 || car.spot.waiting) continue;
+            const minutes = rideMinutes(car, car.step + car.ahead.indexOf(stop) - sub.stops_away);
+            if (minutes !== null && minutes <= LOOK_AHEAD_MINUTES) due.push({ sub, car, distance: sub.stops_away });
         }
     }
     return due;
