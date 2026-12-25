@@ -1,4 +1,4 @@
-Version 1.1 redraws every screen and the widgets. What the app does, its data sources, its single permission (notifications) and its price are unchanged. Below: the Guideline 2.1 answers given for 1.0, brought up to date.
+Version 1.1.1 fixes notifications: in 1.1 they could not be turned on, because a part was left out of that build. Alerts near a saved stop are now sent on time, and every saved alert shows in the list. What the app does, its data sources, its single permission (notifications) and its price are unchanged. Below: the Guideline 2.1 answers given for 1.0, brought up to date.
 
 1. SCREEN RECORDING: Given with version 1.0. The features are the same; the look has changed.
 

@@ -2,6 +2,21 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
+## 2026-12-25 (12:24 PM, laptop): version 1.1.1, build 8, is with Apple. Start here next time.
+
+Cris: "Yes, send to Apple", after trying build 8 on his phone.
+
+- Read back before sending: the words, seven pictures COMPLETE, build 8, manual release, reviewer contact set. The reviewer's note now says what 1.1.1 fixes.
+- After sending: `1.1.1 WAITING_FOR_REVIEW | release: MANUAL | build: 8`.
+
+Next
+
+1. Apple's answer: `node native/store-page.mjs show 1.1.1`. Approved reads PENDING_DEVELOPER_RELEASE. Put it on sale only on his word. Until then riders on 1.1 cannot turn alerts on.
+2. A weekday rush hour: `node scripts/check-live-site.cjs <folder> 8`. The holiday noon check was good.
+3. A weekday morning: `node scripts/sync-septa-lines.mjs`, for the T3 line's missing far eastbound stops (Yeadon to Darby).
+4. After a few days: look at Netlify credits, now that alerts look every 20 seconds.
+5. Later: the Trolley Operator pixel game.
+
 ## 2026-12-25 (12:15 PM, laptop): the 20-second timer is on, build 8 is in TestFlight, the Trolley Riders page is live
 
 Cris: "fix whatever needs to be fixed. get it all right before shipping. then yes turn it on"
