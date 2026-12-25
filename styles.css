@@ -1043,20 +1043,24 @@ div.record > strong { grid-column: 2 / 4; }
 }
 
 /* ---------- Trolley Riders (2026-12-25, website only) ---------- */
-/* The wire runs along the top, the pole reaches it, and the numbers ride in the front windows. */
-.riders-scene { margin-top: 12px; padding: 0 10px; border-top: 3px solid var(--ink); border-radius: 3px 3px 12px 12px; background: linear-gradient(var(--sky) 62%, var(--band) 0); }
-.riders-trolley { position: relative; container-type: inline-size; width: min(100%, 320px); margin: 0 auto; }
+/* The front page's drawing, larger. --u is one unit of it: the trolley is 81.7 wide and the horizon is 86 down. */
+.riders-scene { container-type: inline-size; margin-top: 12px; border-radius: 12px; overflow: hidden; }
+.riders-stage { --u: calc(min(91cqw, 330px) / 81.7); position: relative; height: calc(128 * var(--u)); overflow: hidden; background: linear-gradient(var(--sky) calc(86 * var(--u)), var(--band) 0); }
+.riders-stage .hero-scene { left: calc(50% - 90 * var(--u)); top: 0; width: calc(180 * var(--u)); height: calc(128 * var(--u)); }
+.riders-stage .span-wire { stroke: url(#riders-wire-fade); }
+.riders-scene .riders-stage .band-rails { display: inline; opacity: 1; }
+.riders-trolley { position: absolute; left: calc(50% - 41 * var(--u)); top: calc(8.2 * var(--u)); width: calc(81.7 * var(--u)); container-type: inline-size; }
 .riders-trolley img { display: block; width: 100%; height: auto; }
-.riders-trolley > :not(img) { position: absolute; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink); text-align: center; }
-/* Places on the drawing, 377 by 480: the sign and the two panes. */
-.riders-trolley strong { left: 26.3%; top: 32.3%; width: 47.6%; height: 6.2%; font-size: 5cqw; font-weight: 800; line-height: 1; white-space: nowrap; }
-.riders-trolley p { top: 41%; width: 30.8%; height: 19.6%; }
-.riders-trolley .left { left: 18.5%; }
-.riders-trolley .right { left: 51.1%; }
-.riders-trolley p b { font-size: min(8.2cqw, 46cqw / var(--digits)); font-weight: 800; line-height: 1.05; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
-.riders-trolley p span { max-width: 8ch; font-size: 3.9cqw; font-weight: 700; line-height: 1.1; }
-.riders-back { margin: 12px 0 0; color: var(--ink); font-size: 1rem; font-weight: 700; text-align: center; }
-.riders-back b { font-size: 1.35rem; font-weight: 800; }
+.riders-trolley > :not(img) { position: absolute; margin: 0; overflow: hidden; text-align: center; }
+/* Places on the drawing, 377 by 480: the sign and the two panes. A dark card along the glass says what each number is. */
+.riders-trolley strong { display: grid; place-items: center; left: 26.2%; top: 32.3%; width: 47.8%; height: 6.3%; border-radius: 2.4cqw; background: var(--ink); color: #ffe37d; font-size: 4cqw; font-weight: 800; line-height: 1; white-space: nowrap; }
+.riders-trolley p { display: grid; grid-template-rows: 1fr auto; top: 40.7%; width: 31.7%; height: 19.9%; border-radius: 3.2cqw; }
+.riders-trolley .left { left: 17.7%; }
+.riders-trolley .right { left: 50.7%; }
+.riders-trolley p b { align-self: center; color: var(--plate-red); font-size: min(9.6cqw, 48cqw / var(--digits)); font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.riders-trolley p span { padding: 1.5cqw 0 1.7cqw; background: var(--ink); color: #fff; font-size: 3.65cqw; font-weight: 700; line-height: 1; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) { .riders-trolley { animation: rattle 0.6s steps(1) infinite; } }
+.riders-back { margin-top: 14px; }
 .big-facts.three { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .fellow-page .panel-done + .panel-done { margin-top: 0; }
 #fellow-share-status:empty { display: none; }

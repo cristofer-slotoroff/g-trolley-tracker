@@ -23,7 +23,9 @@ Cris: "can we also fix the fellow trackers page? that top graphic is really conf
 
 - Draft on `new-first-screen`, website only: the tab and the title say Trolley Riders. The trolley carries the numbers: "All Time" on its sign, Page Visits and Unique Visitors in its two front windows, counting up as the page opens. "363 Came Back for More" stays below. Last 30 Days: Unique Visitors, Visits, Average Visitors Per Day.
 - The average is new: different visitors in each day, over 30 days, Philadelphia time. It is 11 today.
-- NOT published. It waits on his reaction to the picture. The pencil goes live on the website with it.
+- Second look, 12:20 PM. Cris: "general concept though is great", "Repeat Visitors", "Trolley Tracker Stats" on the sign, better formatted numbers, and the front page's rails, wire and motion.
+- Now: big maroon numbers with a dark card along the bottom of each window, a dark sign with gold letters, 363 Repeat Visitors below in the same style as the other counts. The wire, the cross wires, the spark, the rattle and the light on the rails are the front page's own drawing, copied by code, so a change there shows here too. A phone set to Reduce Motion keeps only the light on the rails.
+- NOT published. It waits on his word. The pencil goes live on the website with it. After the publish, look at the page in Safari on the simulated iPhone: only Chrome has been checked.
 
 Build 8 of 1.1.1 has everything above except the website page. Not sent for review.
 

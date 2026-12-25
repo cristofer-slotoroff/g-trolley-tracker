@@ -1966,6 +1966,7 @@ function showTab(name) {
 const FELLOW_SHARE_TEXT = "Free Philly Trolley Tracker: see where SEPTA's vintage PCC Trolleys are running right now.";
 
 // The trolley carries the all-time numbers in its two front windows. They count up as the page opens.
+// It rides the front page's own rails and wire: the drawing is copied from there, so the two always match.
 // (Words and numbers by Cris, 2026-12-25. It replaced a crowd of little people that nobody could read.)
 function renderFellowTrackers(s) {
     const box = document.getElementById('fellow-stats');
@@ -1978,17 +1979,29 @@ function renderFellowTrackers(s) {
         <section class="now-card stat-tile">
             <h2 class="tile-head">Trolley Riders</h2>
             <p class="stat-note">Philly &lt;3s PCC Trolleys. Check the Stats:</p>
-            <div class="riders-scene"><div class="riders-trolley">
+            <div class="riders-scene"><div class="riders-stage"><div class="riders-trolley">
                 <img src="${VEHICLE_ART.pcc}" alt="">
-                <strong>All Time</strong>
+                <strong>Trolley Tracker Stats</strong>
                 ${pane('left', s.visitsAllTime, 'Page Visits')}${pane('right', s.visitorsAllTime, 'Unique Visitors')}
-            </div></div>
-            <p class="riders-back"><b>${count(s.returningVisitors)}</b> Came Back for More</p>
+            </div></div></div>
+            <div class="riders-back">${fact(s.returningVisitors, 'Repeat Visitors')}</div>
         </section>
         <section class="now-card stat-tile">
             <h2 class="tile-head">Last 30 Days</h2>
             <div class="big-facts${daily ? ' three' : ''}">${fact(s.visitors30Days, 'Unique Visitors')}${fact(s.visits30Days, 'Visits')}${daily ? fact(daily, 'Average Visitors Per Day') : ''}</div>
         </section>`;
+    // Both drawings share one set of coordinates: 0,0 is on the horizon, behind the middle of the trolley.
+    const scene = document.querySelector('.hero-scene').cloneNode(true);
+    scene.setAttribute('viewBox', '-90 -86 180 128');
+    scene.querySelector('linearGradient').id = 'riders-wire-fade'; // the first one is hidden with its page
+    // The light runs back along the short piece of rail in this picture, in six steps.
+    const light = [39.4, 37, 34.7, 32.4, 30.2, 28].map((y, step) => {
+        const size = 2.8 - step * 0.25;
+        const rail = 22.6 + (y + size / 2 - 26) * 0.8686; // the middle of the rail at that height
+        return `<g class="glint g${step}">${[-rail, rail].map(x => `<rect x="${(x - size / 2).toFixed(2)}" y="${y}" width="${size}" height="${size}"/>`).join('')}</g>`;
+    });
+    scene.insertAdjacentHTML('beforeend', `<g class="band-rails">${document.querySelector('.band-rails .rails').outerHTML}${light.join('')}</g>`);
+    box.querySelector('.riders-stage').prepend(scene);
     if (document.body.dataset.screen === 'fellow') countUp();
 }
 
