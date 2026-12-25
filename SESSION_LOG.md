@@ -8,7 +8,7 @@ Cris: "How do we make them closer to real time?" and "Yes, both steps"
 
 - Step 1 is live since 11:34 AM. Netlify runs `stop-alerts` every minute, about half a second a run. Build 7 of 1.1.1 is ready in TestFlight for "Cris (internal)". Not sent for review.
 - Seen on the simulated iPhone with the live server and car 2326: asked for 3 stops at Palmer St, the one-minute look sent it at 2 stops. This morning the old five-minute look sent the same phone "Arriving Now" for a 5-stop alert.
-- Step 2, web half, is live since 11:47 AM: `stop-alerts-now` does the same look when asked, at most once in 10 seconds per running copy. With this laptop asking every 20 seconds, the Front St alert arrived reading "3 Stops Away".
+- Step 2, web half, is live since 11:47 AM: `stop-alerts-now` does the same look when asked, at most once in 10 seconds per running copy. With this laptop asking every 20 seconds, the Front St alert arrived reading "3 Stops Away", and the 7th St alert arrived at 11:54:25, the moment the car was 3 stops away. The three test alerts are removed.
 - Step 2, database half, is NOT done: `supabase/stop-alerts-timer.sql`. It turns on `pg_cron` and `pg_net` (both offered in his project, both off today) and adds two timers. No table of ours changes. It asks the website for a look every 20 seconds, only while the tracker has seen a trolley in the last 11 minutes. To stop it: `select cron.unschedule('stop-alerts-now');`. It waits on Cris's word. He is signed in to Supabase in the app's browser on the laptop.
 - On the recording, both looks together: the trolley alone, right stop 72%, one off 25%, later 3%. The one-minute look alone: 64%, 25%, 10%.
 - Cost, from measured run times: about 150 of 3,000 Netlify credits a month for both.
