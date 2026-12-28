@@ -415,13 +415,18 @@ function setRideFrom(lineId, station) {
     updateConnections();
 }
 
-// Live, with how it is doing, or only the timetable. SEPTA does not track the B or the L, and some cars elsewhere have no GPS.
-function trainStatus({ letter, car, late, about, noGps, waiting, where, away, starts }) {
-    if (!car) return `<small>${about ? 'Estimated' : noGps ? 'Scheduled, no&nbsp;GPS from&nbsp;SEPTA' : 'Scheduled'}</small>`;
-    if (waiting) return `<small>Scheduled: Train #${car}</small>`;
-    const place = where === 'before' ? 'finishing a&nbsp;trip' : where === 'start' ? (starts ? `waiting at&nbsp;${whole(starts).replace(/-/g, '&#8209;')}` : 'about to&nbsp;start') : where === 'moving' ? `${away}&nbsp;${away === 1 ? 'stop' : 'stops'}&nbsp;away` : '';
-    if (place) return `<small class="live">Live: #${car}, ${place}${late > 0 ? `, ${late}&nbsp;min&nbsp;late` : where !== 'moving' ? '' : late < 0 ? `, ${-late}&nbsp;min&nbsp;early` : ', on&nbsp;time'}</small>`;
-    return `<small class="live">Live: ${letter === 'RR' ? 'Train ' : ''}#${car}, ${late > 0 ? `${late}&nbsp;min&nbsp;late` : late < 0 ? `${-late}&nbsp;min&nbsp;early` : 'on&nbsp;time'}</small>`;
+// A live car rides its line between the two numbers, with its own number on its front. A ride without one is only the timetable.
+const carOnLine = ({ car, waiting, where }) => (!car || waiting ? '' : `<svg class="ride-live${where === 'before' || where === 'start' ? '' : ' moving'}" viewBox="0 0 48 50" role="img" aria-label="Car ${car}">
+    <path class="roof" d="M17 3.5h14"/><rect class="body" x="3" y="5" width="42" height="38" rx="8"/><rect class="glass" x="7.5" y="9.5" width="33" height="12.5" rx="3.5"/>
+    <rect class="front" x="3.9" y="25.5" width="40.2" height="13.5"/><text x="24" y="36.6">${car}</text><path class="bumper" d="M9 46.5h30"/></svg>`);
+// One short phrase: how far it is, or where it stands. The time beside it already counts any delay.
+function trainStatus({ car, late, about, waiting, where, away, starts }) {
+    if (!car || waiting) return `<small>${about ? 'Estimated' : 'Scheduled'}</small>`;
+    const phrase = where === 'moving' ? (away > 1 ? `${away} stops away` : 'Next stop is yours')
+        : where === 'start' ? (starts ? `At ${whole(starts).replace(/-/g, '&#8209;')}` : 'About to start')
+        : where === 'before' ? 'Finishing a trip'
+        : late > 0 ? `${late} min late` : late < 0 ? `${-late} min early` : 'On time';
+    return `<small class="live">${phrase}</small>`;
 }
 // A station's name stays on one line. The long ones may split on the narrowest phones only.
 const whole = (name) => (name.length > 24 ? name : name.length > 18 ? `<bdi>${name}</bdi>` : name.replace(/ /g, '&nbsp;'));
@@ -442,13 +447,13 @@ function rideSteps({ trip, stop, spare, tight }) {
         const about = ride.about ? '~' : '';
         steps.push([`line-${ride.letter}`, about + clock(ride.leave),
             ride.letter === 'RR' ? 'Take the train' : `Take the <i class="line-tag">${nameOfLine(ride)}</i>`,
-            ride.letter === 'RR' ? `${whole(ride.line)}&nbsp;Line` : `Toward ${whole(ride.toward)}`, trainStatus(ride)]);
+            ride.letter === 'RR' ? `${whole(ride.line)}&nbsp;Line` : `Toward ${whole(ride.toward)}`, trainStatus(ride), carOnLine(ride)]);
         const next = trip.rides[i + 1];
         steps.push(['walk', about + clock(ride.arrive), `Get&nbsp;off&nbsp;at ${whole(ride.to)}`, next ? walkTo(next, ride.to) : `Walk ${trip.walk} min to ${place}`, next ? '' : close]);
     });
     if (!trip.rides.length) steps.push(['walk', 'Now', `Walk ${trip.walk} min to ${place}`, '', close]);
-    return steps.map(([look, time, order, detail, more], i) =>
-        `<li class="ride-row ${look}"><time>${time}</time><i class="ride-dot">${i + 1}</i><p><b>${order}</b>${detail ? `<span>${detail}</span>` : ''}${more || ''}</p></li>`).join('');
+    return steps.map(([look, time, order, detail, more, car], i) =>
+        `<li class="ride-row ${look}${car ? ' with-car' : ''}"><time>${time}</time><i class="ride-dot">${i + 1}</i>${car || ''}<p><b>${order}</b>${detail ? `<span>${detail}</span>` : ''}${more || ''}</p></li>`).join('');
 }
 
 // The last line of every option: the trolley itself, gold for westbound and green for eastbound.
