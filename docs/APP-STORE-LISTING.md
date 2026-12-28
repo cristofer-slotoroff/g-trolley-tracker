@@ -41,6 +41,12 @@ Pay once and keep it. No subscriptions, no ads, no accounts, no tracking.
 Philly Trolleys is an independent project made in Philadelphia. It is not affiliated with SEPTA. Vehicle positions and schedules come from SEPTA's public data feeds.
 ```
 
+## What's New, version 1.1.2 (draft, not sent)
+
+```
+Directions show the live car for your ride on the T, D and M lines, with its number and how far away it is.
+```
+
 ## What's New, version 1.1.1 (sent to Apple 2026-12-25)
 
 ```
