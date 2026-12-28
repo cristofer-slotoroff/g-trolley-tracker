@@ -14,7 +14,7 @@ Cris: "I am still not seeing actual data from T line trolleys in either the ipho
 - SEPTA's predictions, checked for six minutes against the cars themselves: 110 stops on 21 T, D and M cars, typical miss 0.6 minutes, 95% within 2. Seen live in Safari on the simulated iPhone, T2 at Baltimore Av & 44th St.
 - iPhone app, no update needed: `septa-proxy.js?type=running` adds the same cars to the list the app reads. Build 8's own page was run against it: 10 of 11 live, as "Live: #9066, on time". Version 1.1.1 is on sale since Apple approved it.
 - Version 1.1.2, build 9, carries the drawn car. Cris: "Yes, build it". Uploaded to TestFlight at 11:00 AM. NOT sent for review. Checked before the upload: alert list, production alerts, signature, no test address; on the simulated iPhone, T5 car 9016 "23 stops away" at Woodland Av & 45th St, and an alert turned on and off.
-- Next: he tries build 9, then on his word `store-page.mjs fill 1.1.2 9`, `show`, `submit`. The What's New words are a draft in `docs/APP-STORE-LISTING.md`. The reviewer's note still talks about 1.1.1.
+- Sent for review on 2026-12-28. Cris: "Yes, send to Apple", after trying build 9 on his phone. Read back first: words, seven pictures, build 9, a reviewer's note about 1.1.2. `1.1.2 WAITING_FOR_REVIEW | release: MANUAL`. Once approved it goes on sale on his word, or by itself if he says so.
 
 ## 2026-12-25 (12:41 PM, laptop): Directions, live cars on every line but the L and the B. Published.
 
