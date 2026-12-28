@@ -2,7 +2,17 @@
 
 Newest entry first. The plan and its short progress log live in `docs/APP-STORE-PLAN.md`; store copy in `docs/APP-STORE-LISTING.md`.
 
-## 2026-12-25 (12:41 PM, laptop): Directions, live cars on every line but the L and the B. Published. Start here next time.
+## 2026-12-28 (10:55 AM, laptop): live T cars for real, on the website and in the iPhone app already out. Published. Start here next time.
+
+Cris: "I am still not seeing actual data from T line trolleys in either the iphone app or the web app" and "The old version before the redesign definitely had this working, so this does work."
+
+- He was right. My December 25 audit asked only whether tracked cars showed. It did not ask what a rider sees. At 11 T stops this morning, 1 showed a live car.
+- Why the old version felt live: it listed the next trains at the stop, soonest first, and put a tracked car's number on each. Directions now picks one later train, to meet the trolley, and SEPTA's list of running trips (`v2/trips`) does not name a car for a trip that has not started.
+- The source that does: SEPTA's GTFS realtime files (`Trip/rtTripUpdates.pb`, `Vehicle/rtVehiclePosition.pb`). They hold every car the old list has, a car for each trip in the next 30 minutes or so, and a predicted time at every stop. Read by `netlify/lib/gtfs-rt.js` and `netlify/lib/metro.js`, no package needed. The B and the L are in neither.
+- Website: `metro-live.js` feeds Directions. The line says where the car is: "Live: #9016, 23 stops away, 1 min early", "Live: #9066, waiting at 61st-Baltimore", "Live: #9062, finishing a trip". Times are SEPTA's own prediction for that stop. 10 of the same 11 stops now show a live car.
+- iPhone app, no update needed: `septa-proxy.js?type=running` adds the same cars to the list the app reads. Build 8's own page was run against it: 10 of 11 live, as "Live: #9066, on time". The place of the car comes with the next app version.
+
+## 2026-12-25 (12:41 PM, laptop): Directions, live cars on every line but the L and the B. Published.
 
 Cris, with a picture of a T2 trip that said "Scheduled": "These T lines also should be showing real time vehicle locations." Then: "Please review to make sure real time vehicles are enabled for all lines except the L and the B" and "the T gps data is formatted like buses maybe?"
 

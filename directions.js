@@ -129,6 +129,14 @@ const scheduleAt = (stopId) => ask(`type=schedule&stop_id=${stopId}`, 60, (data)
     .map(([route, rows]) => [route, rows.map(row => ({ time: parseScheduleTime(row.DateCalender), trip: String(row.trip_id) })).filter(row => row.time)])));
 // Trips on a line right now, with the car's number and lateness when it is tracked. All lines but the B and the L are.
 const runningOn = (route) => ask(`type=running&route=${route}`, 25, (data) => data.trips);
+// Every live car on the T, D and M lines: { trip number: { route, car, canceled, where, stops: [[stop number, seconds], ...] } }.
+let liveAsked = null;
+function liveCars() {
+    if (liveAsked && Date.now() - liveAsked.at < 20000) return liveAsked.answer;
+    const answer = appFetch(`${FUNCTIONS_BASE}/metro-live`).then(response => (response.ok ? response.json() : null)).then(data => (data?.ok ? data.trips : null)).catch(() => null);
+    liveAsked = { at: Date.now(), answer };
+    return answer;
+}
 // One trip's stops and scheduled times.
 const stopsOf = (trip) => ask(`type=trips&ids=${trip}`, 600, (data) => data.trips[trip] || []);
 // Several trips at once, with the block each belongs to: one car's work for the day.
@@ -143,51 +151,76 @@ function clockTime(text) {
     return days.sort((a, b) => Math.abs(a - Date.now()) - Math.abs(b - Date.now()))[0];
 }
 const later = (time, minutes) => new Date(time.getTime() + minutes * 60000);
+const stopName = (id) => { for (const run of SEPTA_LINES.runs) { const stop = run.stops.find(([number]) => number === id); if (stop) return stop[1]; } return ''; };
 
-// Departures of one line, one way, from one stop: [{ time, car, late }], soonest first. Null when SEPTA does not answer.
-// A tracked car counts at its real time, even after its scheduled one has gone by. Canceled trips are left out.
-// A trip that has not started is matched to the car that will run it, when that car is out finishing the one before.
+// Departures of one line, one way, from one stop: [{ time, car, late, where, away }], soonest first. Null when SEPTA does not answer.
+// A live car counts at SEPTA's own predicted time for this stop, even after its scheduled one has gone by. Canceled trips are left out.
+// where: 'moving' (away: how many stops until it is here), 'start' (standing at its first stop), 'before' (still on another trip).
 async function departuresOf(run, stopId) {
-    const [schedule, running] = await Promise.all([scheduleAt(stopId), runningOn(run.route)]);
+    const tracked = !/^[BL]/.test(run.route); // SEPTA has no locations for the B and the L
+    const [schedule, running, live] = await Promise.all([scheduleAt(stopId), tracked ? runningOn(run.route) : {}, tracked ? liveCars() : {}]);
     if (!schedule) return null;
     const trips = running || {};
+    const cars = live || {};
     const listed = new Set();
     const out = [];
-    for (const { time, trip } of schedule[run.route] || []) {
+    const rows = (schedule[run.route] || []).map(async ({ time, trip }) => {
         listed.add(trip);
         const now = trips[trip];
-        if (now?.canceled) continue;
-        out.push(now?.car ? { time: later(time, now.late), car: now.car, late: now.late } : { time, trip, noGps: !!now && !/^[BL]/.test(run.route) });
-    }
-    await findNextCars(out.filter(departure => departure.trip), trips);
-    await Promise.all(Object.entries(trips).filter(([trip, now]) => now.car && !now.canceled && now.way === run.way && !listed.has(trip)).map(async ([trip, now]) => {
-        const stops = await stopsOf(trip) || [];
-        const here = stops.findIndex(stop => stop[0] === stopId);
-        if (here < 0 || here < stops.findIndex(stop => stop[0] === now.next)) return; // it has passed
-        out.push({ time: later(clockTime(stops[here][1]), now.late), car: now.car, late: now.late });
+        if (now?.canceled || cars[trip]?.canceled) return;
+        if (cars[trip]?.car) {
+            const here = await carAt(cars[trip], trip, stopId, time);
+            if (here) out.push(here);
+        } else if (now?.car) out.push({ time: later(time, now.late), car: now.car, late: now.late });
+        else out.push({ time, trip, noGps: !!now && tracked });
+    });
+    await Promise.all(rows);
+    // Cars so late that SEPTA has dropped them from this stop's timetable.
+    const ahead = new Set(run.stops.slice(run.stops.findIndex(stop => stop[0] === stopId) + 1).map(stop => stop[0]));
+    await Promise.all(Object.entries(cars).filter(([trip, now]) => now.car && now.route === run.route && !listed.has(trip)
+        && now.stops.some(stop => stop[0] === stopId) && now.stops.some(stop => ahead.has(stop[0]))).map(async ([trip, now]) => {
+        const plan = (await stopsOf(trip) || []).find(stop => stop[0] === stopId);
+        const here = await carAt(now, trip, stopId, plan && clockTime(plan[1]));
+        if (here) out.push(here);
     }));
-    return out.sort((a, b) => a.time - b.time);
+    await findNextCars(out.filter(departure => departure.trip), Object.entries(cars).filter(([, now]) => now.car && now.route === run.route).map(([trip, now]) => ({ trip, car: now.car })));
+    return out.filter(departure => departure.time - Date.now() > -60000).sort((a, b) => a.time - b.time);
 }
 
-// Finds the cars for trips still to start. SEPTA gives each car a block of trips; a car seen on one trip of a block runs the next.
+// A live car at one stop of its trip. Null once it has passed. scheduled may be missing.
+async function carAt(now, trip, stopId, scheduled) {
+    const at = now.stops.findIndex(stop => stop[0] === stopId);
+    if (at >= 0) {
+        const time = new Date(now.stops[at][1] * 1000);
+        return { time, car: now.car, late: scheduled ? (time - scheduled) / 60000 : 0, where: now.where, away: at + 1, starts: stopName(now.stops[0][0]) };
+    }
+    // SEPTA predicts only some stops of a few trips. Its own timetable says whether this one is still ahead.
+    const plan = await stopsOf(trip) || [];
+    const place = (id) => plan.findIndex(stop => stop[0] === id);
+    if (!scheduled || !now.stops.length || place(stopId) < place(now.stops[0][0])) return null;
+    const late = place(now.stops[0][0]) < 0 ? 0 : Math.max(0, (now.stops[0][1] * 1000 - clockTime(plan[place(now.stops[0][0])][1])) / 60000);
+    return { time: later(scheduled, late), car: now.car, late, where: now.where, away: place(stopId) - place(now.stops[0][0]) + 1, starts: stopName(now.stops[0][0]) };
+}
+
+// Finds the cars for trips SEPTA has not named one for yet. It gives each car a block of trips: the car on one trip of a block runs the next.
 const TURNAROUND = 35; // the longest rest between two trips, in minutes. After more than that there is another trip in between.
-async function findNextCars(departures, trips) {
-    const cars = Object.entries(trips).filter(([, now]) => now.car && now.block);
+async function findNextCars(departures, live) {
     const soon = departures.filter(departure => departure.time - Date.now() < 90 * 60000).slice(0, 8);
-    if (!cars.length || !soon.length) return;
-    const plans = await plansOf(soon.map(departure => departure.trip));
-    if (!plans) return;
-    await Promise.all(soon.map(async (departure) => {
-        const [before, now] = cars.find(([, car]) => String(car.block) === String(plans.blocks[departure.trip])) || [];
+    if (!live.length || !soon.length) return;
+    const [plans, known] = await Promise.all([plansOf(soon.map(departure => departure.trip)), plansOf(live.map(({ trip }) => trip).sort())]);
+    if (!plans || !known) return;
+    for (const departure of soon) {
         const stops = plans.trips[departure.trip];
-        const last = before && before !== departure.trip && stops?.length && (await stopsOf(before) || []).at(-1);
-        if (!last) return;
+        const block = plans.blocks[departure.trip];
+        if (!block || !stops?.length) continue;
         const starts = clockTime(stops[0][1]);
-        const rest = (starts - clockTime(last[1])) / 60000;
-        if (rest < 0 || rest > TURNAROUND) return;
-        const late = Math.max(0, Math.round(now.late - rest)); // it is late only if it gets back after its next start
-        Object.assign(departure, { car: now.car, late, time: later(departure.time, late), next: true });
-    }));
+        const before = live.find(({ trip }) => {
+            const last = known.blocks[trip] === block && known.trips[trip]?.at(-1);
+            const rest = last ? (starts - clockTime(last[1])) / 60000 : -1;
+            return rest >= 0 && rest <= TURNAROUND;
+        });
+        if (before) Object.assign(departure, { car: before.car, late: 0, where: 'before' });
+    }
 }
 
 // The next train for a ride at or after a time: { leave, arrive, route, toward, about, car, late }. Null when none runs.
@@ -210,7 +243,7 @@ async function nextTrain(ride, after) {
         }
         if (!train || train.time - after > 90 * 60000) continue;
         const arrive = later(train.time, run.stops[off][2] - run.stops[on][2]);
-        if (!best || arrive < best.arrive) best = { leave: train.time, arrive, route: run.route, toward: run.stops[run.stops.length - 1][1], about: !!train.about, car: train.car, late: Math.round(train.late || 0), next: train.next, noGps: train.noGps };
+        if (!best || arrive < best.arrive) best = { leave: train.time, arrive, route: run.route, toward: run.stops[run.stops.length - 1][1], about: !!train.about, car: train.car, late: Math.round(train.late || 0), noGps: train.noGps, where: train.where, away: train.away, starts: train.starts };
     }
     return best;
 }
@@ -383,10 +416,11 @@ function setRideFrom(lineId, station) {
 }
 
 // Live, with how it is doing, or only the timetable. SEPTA does not track the B or the L, and some cars elsewhere have no GPS.
-function trainStatus({ letter, car, late, about, next, noGps, waiting }) {
+function trainStatus({ letter, car, late, about, noGps, waiting, where, away, starts }) {
     if (!car) return `<small>${about ? 'Estimated' : noGps ? 'Scheduled, no&nbsp;GPS from&nbsp;SEPTA' : 'Scheduled'}</small>`;
     if (waiting) return `<small>Scheduled: Train #${car}</small>`;
-    if (next) return `<small class="live">Live: #${car}, finishing a&nbsp;trip${late > 0 ? `, ${late}&nbsp;min&nbsp;late` : ''}</small>`;
+    const place = where === 'before' ? 'finishing a&nbsp;trip' : where === 'start' ? (starts ? `waiting at&nbsp;${whole(starts).replace(/-/g, '&#8209;')}` : 'about to&nbsp;start') : where === 'moving' ? `${away}&nbsp;${away === 1 ? 'stop' : 'stops'}&nbsp;away` : '';
+    if (place) return `<small class="live">Live: #${car}, ${place}${late > 0 ? `, ${late}&nbsp;min&nbsp;late` : where !== 'moving' ? '' : late < 0 ? `, ${-late}&nbsp;min&nbsp;early` : ', on&nbsp;time'}</small>`;
     return `<small class="live">Live: ${letter === 'RR' ? 'Train ' : ''}#${car}, ${late > 0 ? `${late}&nbsp;min&nbsp;late` : late < 0 ? `${-late}&nbsp;min&nbsp;early` : 'on&nbsp;time'}</small>`;
 }
 // A station's name stays on one line. The long ones may split on the narrowest phones only.

@@ -1,7 +1,30 @@
 // Netlify serverless function to proxy SEPTA API requests
 // This avoids CORS issues when calling from the browser
 
-exports.handler = async (event) => {
+import { liveTrips } from '../lib/metro.js';
+
+// A trip's way and lateness, for trips SEPTA's list of running trips leaves out. Kept while this copy of the function lives.
+const plans = new Map();
+async function planOf(id) {
+    if (!plans.has(id)) {
+        const response = await fetch(`https://www3.septa.org/api/v2/trip-update/?trip_id=${id}`, {
+            headers: { 'Accept': 'application/json', 'User-Agent': 'PCC-Trolley-Tracker/1.0' }, signal: AbortSignal.timeout(5000)
+        });
+        const data = response.ok ? await response.json() : null;
+        if (!data?.trip || !data.stop_times?.length) return null;
+        if (plans.size > 400) plans.clear();
+        plans.set(id, { way: data.trip.direction_id, block: data.trip.block_id, stops: new Map(data.stop_times.map(stop => [String(stop.stop_id), stop.scheduled_time])) });
+    }
+    return plans.get(id);
+}
+// "2026-12-28 10:55 AM", Philadelphia time, in seconds.
+function secondsOf(text) {
+    const guess = Date.parse(`${text} GMT-0500`);
+    const hour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeZoneName: 'shortOffset' }).format(guess).includes('GMT-4') ? 3600000 : 0;
+    return (guess - hour) / 1000;
+}
+
+export const handler = async (event) => {
     const params = event.queryStringParameters || {};
     const type = params.type || 'trolleys';
 
@@ -60,6 +83,21 @@ exports.handler = async (event) => {
             }
         } catch (error) {
             console.error('Running', route, error.message); // the page falls back to the schedule
+        }
+        // SEPTA's realtime files name a car for more trips: those without a location above, and those about to start (2026-12-28).
+        // The iPhone app up to version 1.1.1 reads only this list, so this is how it gets them.
+        try {
+            const live = /^[TDM]/.test(route || '') ? Object.entries(await liveTrips()) : [];
+            await Promise.all(live.filter(([id, trip]) => trip.route === route && trip.car && trip.stops.length && !trips[id]?.car && !trips[id]?.canceled).map(async ([id, trip]) => {
+                const plan = await planOf(id);
+                if (!plan) return;
+                const known = trip.stops.find(([stop]) => plan.stops.has(stop));
+                const late = known ? Math.round((known[1] - secondsOf(plan.stops.get(known[0]))) / 60) : 0;
+                trips[id] = { way: plan.way, canceled: false, car: trip.car, late: trip.where === 'moving' ? late : Math.max(0, late), next: trip.stops[0][0], block: plan.block };
+            }));
+            ok = ok || live.length > 0;
+        } catch (error) {
+            console.error('Running, live files', route, error.message); // SEPTA's own list still stands
         }
         return {
             statusCode: 200,
