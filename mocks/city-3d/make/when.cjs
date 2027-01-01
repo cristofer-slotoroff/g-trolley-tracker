@@ -1,0 +1,2 @@
+const fs=require('fs');const {RUN}=new Function(fs.readFileSync('out/cars.js','utf8')+';return {RUN}')(),{PATHS}=new Function(fs.readFileSync('out/city.js','utf8')+';return {PATHS}')();
+const spots=process.argv.slice(2);for(const c of RUN.cars){const p=PATHS[(c.l==='G'?'G1':c.l)+'.'+c.d];for(const n of spots)for(const s of p.stops)if(s[0]===n){for(let i=1;i<c.k.length;i++){const a=c.k[i-1],b=c.k[i];if(a[1]<=s[1]&&b[1]>s[1]){const t=a[0]+(b[0]-a[0])*(s[1]-a[1])/(b[1]-a[1]);if(t>30&&t<RUN.len-20)console.log(c.l,c.no,c.d?'out':'in',n,Math.round(t),b[2]?'est':'')}}}}

@@ -1,0 +1,7 @@
+// does any building stand on a track that runs on the street?
+const fs=require('fs');const P=JSON.parse(fs.readFileSync('paths.json','utf8'));
+const B=new Map();let nb=0;global.TILE=(key,d)=>{const [i,j]=key.split('_').map(Number),L=[];for(const b of d.B){const p=[];let x=i*400,z=j*400;for(let k=2;k<b.length;k+=2){x+=b[k]/10;z+=b[k+1]/10;p.push([x,z]);}L.push({p,h:b[0]/10,x0:Math.min(...p.map(q=>q[0])),x1:Math.max(...p.map(q=>q[0])),z0:Math.min(...p.map(q=>q[1])),z1:Math.max(...p.map(q=>q[1]))});nb++;}B.set(key,L);};
+for(const f of fs.readdirSync('out/t'))eval(fs.readFileSync('out/t/'+f,'utf8'));
+const inside=(p,x,z)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>z)!==(p[j][1]>z)&&x<(p[j][0]-p[i][0])*(z-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;return c;};
+let n=0;const bad=new Map();for(const [k,w] of Object.entries(P))for(let i=0;i<w.n;i++){if(w.y[i]<-3)continue;n++;const x=w.x[i],z=w.z[i],ci=Math.floor(x/400),cj=Math.floor(z/400);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const q of B.get((ci+a)+'_'+(cj+b))||[]){if(x<q.x0-1.4||x>q.x1+1.4||z<q.z0-1.4||z>q.z1+1.4)continue;let hit=inside(q.p,x,z);for(let t=0;t<8&&!hit;t++)hit=inside(q.p,x+1.4*Math.cos(t*.785),z+1.4*Math.sin(t*.785));if(hit){const id=(q.x0|0)+','+(q.z0|0);(bad.get(id)||bad.set(id,[q.h,new Set()]).get(id))[1].add(k+'@'+i*4);}}}
+console.log('buildings',nb,'track points',n,'buildings on a track',bad.size);for(const [id,[h,s]] of bad)console.log(id,'height',h,[...s].slice(0,4).join(' '),s.size);

@@ -1,0 +1,25 @@
+class Mesh {
+    constructor() { this.n = 0; this.cap = 4096; this.b = new ArrayBuffer(this.cap * 32); this.view(); this.idx = []; }
+    view() { this.f = new Float32Array(this.b); this.i8 = new Int8Array(this.b); this.u8 = new Uint8Array(this.b); this.u16 = new Uint16Array(this.b); }
+    v(x, y, z, nx, ny, nz, c, m, seed = 0, flag = 0, u = 0, w = 0, h = 0, l = 0) {
+        if (this.n === this.cap) { this.cap *= 2; const o = this.u8; this.b = new ArrayBuffer(this.cap * 32); this.view(); this.u8.set(o); }
+        const k = this.n * 32, q = this.n * 8; this.f[q] = x; this.f[q + 1] = y; this.f[q + 2] = z; this.i8[k + 12] = nx * 127; this.i8[k + 13] = ny * 127; this.i8[k + 14] = nz * 127;
+        this.u8[k + 16] = c[0]; this.u8[k + 17] = c[1]; this.u8[k + 18] = c[2]; this.u8[k + 20] = m; this.u8[k + 21] = seed; this.u8[k + 22] = flag; this.u16[k / 2 + 12] = Math.min(65535, u * 100); this.u16[k / 2 + 13] = Math.min(65535, w * 100); this.u16[k / 2 + 14] = Math.min(65535, h * 100); this.u16[k / 2 + 15] = Math.min(65535, l * 100); return this.n++;
+    }
+    tri(a, b, c) { this.idx.push(a, b, c); }
+    quad(p, n, c, m, o = {}) { const k = p.map((q, i) => this.v(...q, ...n, c, m, o.seed, o.flag, o.uv?.[i][0], o.uv?.[i][1], o.h, o.l)); this.tri(k[0], k[1], k[2]); this.tri(k[0], k[2], k[3]); }
+    box(x, y, z, lx, ly, lz, c, m = PAINT) { const X = lx / 2, Y = ly / 2, Z = lz / 2, P = (a, b, d) => [x + a * X, y + b * Y, z + d * Z];
+        this.quad([P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], [0, 0, 1], c, m); this.quad([P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1)], [0, 0, -1], c, m); this.quad([P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1)], [1, 0, 0], c, m); this.quad([P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1)], [-1, 0, 0], c, m); this.quad([P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1)], [0, 1, 0], c, m); }
+    rod(a, b, r0, r1, c, m = PAINT, sides = 5) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, u = d.map(v => v / l), h = Math.abs(u[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; let s = [u[1] * h[2] - u[2] * h[1], u[2] * h[0] - u[0] * h[2], u[0] * h[1] - u[1] * h[0]]; const sl = Math.hypot(...s); s = s.map(v => v / sl); const t = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]], k = [];
+        for (let i = 0; i <= sides; i++) { const g = i / sides * 6.28319, n = [0, 1, 2].map(j => s[j] * Math.cos(g) + t[j] * Math.sin(g)); k.push([this.v(a[0] + n[0] * r0, a[1] + n[1] * r0, a[2] + n[2] * r0, ...n, c, m), this.v(b[0] + n[0] * r1, b[1] + n[1] * r1, b[2] + n[2] * r1, ...n, c, m)]); }
+        for (let i = 0; i < sides; i++) { this.tri(k[i][0], k[i + 1][0], k[i + 1][1]); this.tri(k[i][0], k[i + 1][1], k[i][1]); } }
+    disc(x, y, z, r, nz, c, m) { const o = this.v(x, y, z, 0, 0, nz, c, m), k = []; for (let i = 0; i <= 14; i++) k.push(this.v(x + Math.cos(i / 14 * 6.2832) * r, y + Math.sin(i / 14 * 6.2832) * r, z, 0, 0, nz, c, m)); for (let i = 0; i < 14; i++) this.tri(o, k[i], k[i + 1]); }
+    up() { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, this.u8.subarray(0, this.n * 32), gl.STATIC_DRAW);
+        [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [2, 3, gl.UNSIGNED_BYTE, true, 16], [3, 3, gl.UNSIGNED_BYTE, false, 20], [4, 4, gl.UNSIGNED_SHORT, false, 24]].forEach(([i, n, t, z, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, z, 32, o); });
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(this.idx), gl.STATIC_DRAW); const o = { vao, count: this.idx.length, bufs: [vb, ib] }; gl.bindVertexArray(null); this.b = this.f = this.i8 = this.u8 = this.u16 = this.idx = null; return o; }
+    many(m, list) { gl.bindVertexArray(m.vao); m.ins = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m.ins); gl.bufferData(gl.ARRAY_BUFFER, list, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(5, 1); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(6, 1); gl.bindVertexArray(null); m.k = list.length / 8; return m; }
+}
+// ---- roofs ----
+function ears(p) { const n = p.length, id = [...Array(n).keys()], out = [], cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); let guard = n * 3;
+    while (id.length > 3 && guard--) { let cut = false; for (let i = 0; i < id.length; i++) { const a = id[(i + id.length - 1) % id.length], b = id[i], c = id[(i + 1) % id.length]; if (cr(p[a], p[b], p[c]) >= 0) continue; if (id.some(q => q !== a && q !== b && q !== c && cr(p[a], p[b], p[q]) <= 0 && cr(p[b], p[c], p[q]) <= 0 && cr(p[c], p[a], p[q]) <= 0)) continue; out.push([a, b, c]); id.splice(i, 1); cut = true; break; } if (!cut) break; }
+    if (id.length >= 3) for (let i = 1; i < id.length - 1; i++) out.push([id[0], id[i], id[i + 1]]); return out; }

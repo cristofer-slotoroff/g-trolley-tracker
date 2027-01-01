@@ -1,0 +1,114 @@
+{
+ "13th St": {
+  "f": "plat/13th.jpg",
+  "W": 1300,
+  "H": 1733,
+  "way": 1,
+  "keep": [
+   0.6,
+   0.62
+  ],
+  "by": "Ii2nmd",
+  "lic": "CC BY-SA 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:13th_Street_trolley_1.jpg",
+  "law": "https://creativecommons.org/licenses/by-sa/4.0/"
+ },
+ "15th St": {
+  "f": "plat/15th.jpg",
+  "W": 1700,
+  "H": 1275,
+  "way": 0,
+  "keep": [
+   0.4,
+   0.45
+  ],
+  "by": "Ii2nmd",
+  "lic": "CC BY-SA 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:15th_Street_SEPTA_2018_trolley3.JPG",
+  "law": "https://creativecommons.org/licenses/by-sa/4.0/"
+ },
+ "19th St": {
+  "f": "plat/19th.jpg",
+  "W": 1700,
+  "H": 1133,
+  "way": 0,
+  "keep": [
+   0.5,
+   0.5
+  ],
+  "by": "SignalPAD",
+  "lic": "CC BY-SA 2.0",
+  "url": "https://commons.wikimedia.org/wiki/File:SEPTA_Subway-Surface_underground.jpg",
+  "law": "https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ "22nd St": {
+  "f": "plat/22nd.jpg",
+  "W": 1700,
+  "H": 1149,
+  "way": null,
+  "keep": [
+   0.35,
+   0.5
+  ],
+  "by": "Trolleybus",
+  "lic": "Public Domain",
+  "url": "https://commons.wikimedia.org/wiki/File:22nd_Street_trolley_station_Philadelphia.jpg",
+  "law": ""
+ },
+ "30th St": {
+  "f": "plat/30th.jpg",
+  "W": 1300,
+  "H": 1733,
+  "way": 1,
+  "keep": [
+   0.5,
+   0.7
+  ],
+  "by": "Ii2nmd",
+  "lic": "CC BY-SA 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:30th_Street_Trolley_Station_2.jpg",
+  "law": "https://creativecommons.org/licenses/by-sa/4.0/"
+ },
+ "33rd St": {
+  "f": "plat/33rd.jpg",
+  "W": 1024,
+  "H": 768,
+  "way": 1,
+  "keep": [
+   0.35,
+   0.5
+  ],
+  "by": "Roadgeek Adam",
+  "lic": "CC BY-SA 2.0",
+  "url": "https://www.flickr.com/photos/9962140@N02/52309645370",
+  "law": "https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ "36th-Sansom": {
+  "f": "plat/36th.jpg",
+  "W": 1300,
+  "H": 1733,
+  "way": 1,
+  "keep": [
+   0.8,
+   0.6
+  ],
+  "by": "Ii2nmd",
+  "lic": "CC BY-SA 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:36th_Street_SEPTA_2018.jpg",
+  "law": "https://creativecommons.org/licenses/by-sa/4.0/"
+ },
+ "37th-Spruce": {
+  "f": "plat/37th.jpg",
+  "W": 1280,
+  "H": 960,
+  "way": 1,
+  "keep": [
+   0.55,
+   0.5
+  ],
+  "by": "Ii2nmd",
+  "lic": "CC BY-SA 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:37th_Street_Station_2018c.jpg",
+  "law": "https://creativecommons.org/licenses/by-sa/4.0/"
+ }
+}

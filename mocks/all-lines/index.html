@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All Lines Mock-Up</title>
+<meta name="claude:search" content="A phone app mock-up that shows where SEPTA trolleys, trains and buses are, from a recording on December 31. Every line runs on a real map of Philadelphia and its suburbs, and small 3D vehicles move along it. The map leans back to show which track is underground, at street level or raised. Tap any vehicle to ride behind it in 3D, or any stop to see where to wait. Every trolley and train line has its real street, tracks, tunnels and platforms in 3D, and the picture button shows which one it opens. Buses turn on with one button. The L, B and PATCO follow the timetable and say so.">
+<style>
+:root { --sky:#daf0f1; --band:#f5ce02; --up:#f5ce02; --ink:#14211a; --ink-2:#35443b; --paper:#f7f2e2; --rule:#dcd3b8; --plate:#8a1f2b; --ground:#0d2818; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #e9dfc4; color: var(--ink); font: 16px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", Roboto, sans-serif; text-wrap: pretty; }
+button, select { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--plate); outline-offset: 2px; }
+.stage { display: flex; justify-content: center; gap: 36px; padding: 22px 20px 26px; }
+.stage h2 { margin: 0 0 10px; font-size: 1.15rem; font-weight: 800; }
+.phone { width: 402px; height: 860px; border-radius: 38px; overflow: hidden; background: var(--ground); display: flex; flex-direction: column; border: 7px solid var(--ink); }
+.note { margin: 0; padding: 4px 18px 22px; text-align: center; font-size: .85rem; font-weight: 600; }
+.scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px; position: relative; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+@media (max-width: 859px) {
+    .stage { padding: 0; } .stage h2, .note { display: none; }
+    .phone { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+    body[data-view=all] .one, body[data-view=one] .every { display: none; }
+}
+/* The top of the page: one slim gold row. The map gets the rest. */
+.top { flex: none; position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); column-gap: 16px; align-items: center; height: 52px; padding: 0 14px; background: var(--band); } .top p { margin: 0; font-size: .74rem; font-weight: 800; line-height: 1.15; white-space: nowrap; } .top p b { display: block; font-size: 1.45rem; font-weight: 800; line-height: 1; letter-spacing: -.4px; font-variant-numeric: tabular-nums; } .top .when { justify-self: end; text-align: right; } .top .when > span { display: block; font-size: 1.02rem; line-height: 1.35; font-variant-numeric: tabular-nums; } .top .when i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #0d6b38; }
+/* The gold band, as on every screen of the app. */
+.band { flex: none; display: grid; grid-template-columns: 92px minmax(0,1fr) 92px; align-items: center; height: 54px; padding: 0 12px; background: var(--band); }
+.band b { text-align: center; font-size: 1.05rem; font-weight: 800; white-space: nowrap; }
+.band .out { display: flex; align-items: center; gap: 6px; font-size: 1.3rem; font-weight: 800; }
+.band .out img { height: 38px; }
+.clock { justify-self: end; font-size: .88rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clock i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: #0d6b38; }
+.one .band { grid-template-columns: 44px minmax(0,1fr) auto; gap: 8px; }
+.back svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.back { justify-self: start; width: 44px; min-height: 40px; padding: 0 9px; border: 0; border-radius: 9px; background: #722f37; color: #f5f1e3; font-weight: 700; font-size: .92rem; white-space: nowrap; }
+.pick { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; }
+.pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 1rem; }
+.pick svg { flex: none; width: 12px; height: 8px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; }
+.pick { width: 100%; padding: 0; border: 0; background: none; }
+.badge { flex: none; display: inline-grid; place-items: center; min-width: 34px; height: 24px; padding: 0 6px; border-radius: 6px; background: var(--line); color: var(--on, #fff); font-weight: 800; font-size: .88rem; line-height: 1; box-shadow: 0 0 0 1.5px var(--ink); }
+.card { display: flow-root; background: var(--paper); border-radius: 16px; margin-bottom: 12px; overflow: clip; }
+.head { display: flex; align-items: center; justify-content: center; min-height: 46px; margin: 0; padding: 7px 12px; background: var(--sky); font-size: 1.05rem; font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; color: #000; }
+/* The way into 3D: a real picture of it, first on the page. */
+.see3d { position: relative; display: grid; grid-template-columns: 124px minmax(0,1fr) 30px; align-items: center; gap: 12px; width: 100%; height: 72px; margin: 0 0 12px; padding: 0 8px 0 0; border: 2px solid var(--ink); border-radius: 14px; background: #fff; overflow: hidden; text-align: left; } .see3d[hidden], [data-step=all] .see3d { display: none; }
+.see3d .still { height: 100%; border-right: 2px solid var(--ink); } .see3d b { display: block; font-size: 1.06rem; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .see3d small { display: block; margin-top: 2px; font-size: .86rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .see3d > svg { width: 24px; height: 24px; fill: none; stroke: var(--plate); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.still { position: relative; display: block; background: #59636b url("stills.jpg") 0 0 / 100% 2700% no-repeat; } .still em { position: absolute; right: 5px; bottom: 5px; padding: 0 6px; border-radius: 6px; background: var(--ink); color: #fff; font-style: normal; font-size: .82rem; font-weight: 800; line-height: 21px; }
+/* Where each vehicle runs: below, on or above the street. */
+.level-key { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px; padding: 8px 9px 4px; } .level-key.two { grid-template-columns: repeat(2, minmax(0,1fr)); padding-top: 4px; padding-bottom: 8px; } .level-key[hidden] { display: none; }
+.level-key p { display: grid; grid-template-columns: 34px auto; justify-content: center; align-items: center; column-gap: 6px; margin: 0; } .level-key svg { width: 34px; height: 24px; fill: none; } .level-key b { font-size: 1.2rem; font-weight: 800; line-height: 1; } .level-key small { grid-column: 1 / -1; text-align: center; font-size: .74rem; font-weight: 700; line-height: 1.25; white-space: nowrap; margin-top: 3px; } 
+/* Buses on the map: a switch, and which route. */
+.bus-bar { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; padding: 9px; } .bus-bar .kind { grid-column: 1 / -1; width: 100%; margin: 0; font-size: .98rem; text-overflow: ellipsis; } #level-switch { grid-template-columns: minmax(0,1fr) 58px; }
+.switch { display: grid; grid-template-columns: 34px minmax(0,1fr) 58px; align-items: center; gap: 7px; min-height: 44px; padding: 4px 6px 4px 9px; border: 1.5px solid var(--ink); border-radius: 9px; background: #fff; text-align: left; } .switch b { font-size: .98rem; font-weight: 800; }
+.switch i { position: relative; display: block; height: 29px; border: 1.5px solid var(--ink); border-radius: 15px; background: #fff; color: var(--ink); font-style: normal; } .switch i::before { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); transition: left .15s; }
+.switch em { position: absolute; top: 0; right: 7px; line-height: 26px; font-style: normal; font-size: .8rem; font-weight: 800; } .switch em::before { content: "Off"; }
+.switch[aria-checked=true] i { background: #0d6b38; color: #fff; } .switch[aria-checked=true] i::before { left: 31px; background: #fff; } .switch[aria-checked=true] em { right: auto; left: 9px; } .switch[aria-checked=true] em::before { content: "On"; }
+.map-box { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #f1ead8; } .map { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; } .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .map .ink { z-index: 1; }
+.map-tools { position: absolute; z-index: 2; left: 0; right: 0; top: 0; display: grid; grid-template-columns: minmax(0,210px) auto; justify-content: space-between; align-items: start; gap: 6px; padding: 9px 8px 8px; pointer-events: none; } .map-tools > * { pointer-events: auto; } .map-tools .switch { grid-template-columns: auto 54px; min-height: 40px; padding: 3px 5px 3px 11px; border-radius: 11px; } .map-tools .kind { grid-column: 1; grid-row: 2; width: 100%; min-height: 40px; margin: 0; font-size: .98rem; text-overflow: ellipsis; border-radius: 11px; }
+.to3d { grid-column: 2; grid-row: 1 / span 2; justify-self: end; position: relative; width: 112px; height: 66px; padding: 0; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; background: #59636b; } .to3d[hidden] { display: none; } .to3d .still { width: 100%; height: 100%; } .to3d .badge { position: absolute; left: 5px; top: 5px; height: 22px; font-style: normal; }
+.bus-on { position: relative; justify-self: start; align-self: start; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 13px 0 10px; border: 1.5px solid var(--ink); border-radius: 11px; background: #fff; color: var(--ink); font-size: .96rem; font-weight: 800; } .bus-on svg { width: 29px; height: 20px; } .bus-on i { position: absolute; right: -6px; top: -6px; width: 19px; height: 19px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--up); display: none; place-items: center; } .bus-on i svg { width: 11px; height: 11px; }
+.bus-on .lit { fill: none; } .bus-on[aria-checked=true] { background: #0d6b38; color: #fff; } .bus-on[aria-checked=true] i { display: grid; } .bus-on[aria-checked=true] .lit { fill: #f5ce02; }
+.zoom { position: absolute; z-index: 2; right: 8px; bottom: 26px; display: grid; } .zoom button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1.5px solid var(--ink); border-top-width: 0; background: #fff; color: var(--plate); } .zoom button:first-child, .zoom button[hidden]:first-child + button { border-top-width: 1.5px; border-radius: 11px 11px 0 0; } .zoom button:last-child { border-radius: 0 0 11px 11px; }
+.zoom svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.map-foot { position: absolute; left: 8px; bottom: 5px; z-index: 3; display: grid; justify-items: start; gap: 5px; max-width: calc(100% - 62px); font-size: .64rem; font-weight: 600; pointer-events: none; } .map-foot > * { pointer-events: auto; } .map-foot > button { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 11px; border: 1.5px solid var(--ink); border-radius: 11px; background: #fff; color: var(--plate); font-size: .9rem; font-weight: 800; } .map-foot > button svg { width: 11px; height: 8px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } #details[aria-expanded=true] svg { transform: scaleY(-1); } .map-foot > span { max-width: 172px; line-height: 1.25; padding: 1px 5px; border-radius: 5px; background: rgba(247, 242, 226, .82); }
+.level-box { width: min(318px, 100%); border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; overflow: hidden; } .level-box .switch { width: 100%; border: 0; border-bottom: 1.5px solid var(--rule); border-radius: 0; }
+/* What was tapped, over the bottom of the map. */
+.every .phone { position: relative; }
+.map-card { position: absolute; left: 10px; right: 10px; bottom: 84px; z-index: 5; border: 2px solid var(--ink); border-radius: 16px; background: #fff; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+.map-card header { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 2px 4px 2px 14px; background: var(--sky); } .map-card header b { flex: 1; font-size: 1.1rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-card .badge { font-style: normal; } .shut { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; } .shut svg { width: 22px; height: 22px; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.map-card ul { list-style: none; margin: 0; padding: 8px; max-height: 214px; overflow-y: auto; display: grid; gap: 7px; } .map-card li { display: grid; grid-template-columns: 54px minmax(0,1fr) minmax(0,1fr); gap: 6px; align-items: center; } .map-card li .badge { min-width: 54px; padding: 0 3px; height: 28px; }
+.map-card li button { min-height: 50px; padding: 4px 10px; border: 1.5px solid var(--ink); border-radius: 10px; text-align: left; line-height: 1.15; } .map-card li b { display: block; font-size: .8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .map-card li em { display: block; font-style: normal; font-size: 1.12rem; font-weight: 800; }
+.map-card li .up { background: var(--up); color: var(--ink); } .map-card li .down { background: var(--lane); color: #fff; } .map-card li button:disabled { background: #fff; color: var(--ink); border-style: dashed; cursor: default; }
+.one-car { display: grid; grid-template-columns: 84px minmax(0,1fr) auto; gap: 11px; align-items: center; padding: 11px 14px 4px; } .one-car p { margin: 0; line-height: 1.2; } .one-car p b { display: block; font-size: 1.05rem; } .one-car small { display: block; font-size: .84rem; font-weight: 600; } .one-car em { font-style: normal; font-weight: 800; }
+.phone { position: relative; } .three { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .4s; } .three.on { opacity: 1; } .three.full { z-index: 20; } .three.full.on, .near .three.full { opacity: 1; pointer-events: auto; background: #10261c; }
+/* The picture on a line's page: 3D, or the street from the side. */
+#scroll-one { position: static; } .look { display: grid; grid-template-columns: 1fr 1fr; border-block: 2px solid var(--ink); } .look button { min-height: 40px; padding: 0 6px; border: 0; background: #fff; color: var(--ink); font-weight: 800; } .look button + button { border-left: 2px solid var(--ink); } .look [aria-pressed=true] { background: var(--plate); color: #fff; }
+.picture { position: relative; border-bottom: 2px solid var(--ink); } .picture.full { position: static; } .near { position: relative; height: 262px; background: #ece6d6; } .picture.full .near { position: static; } .near canvas { display: block; width: 100%; height: 100%; } .picture[data-look=side] :is(.near, .bigger, .at, .made), .picture:not([data-look=side]) .scene { display: none; }
+.bigger { position: absolute; inset: 0; z-index: 2; width: 100%; padding: 0; border: 0; background: none; } .bigger svg { position: absolute; right: 10px; bottom: 18px; width: 43px; height: 43px; padding: 9px; border: 1.5px solid var(--ink); border-radius: 10px; background: #fff; fill: none; stroke: var(--plate); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.at { position: absolute; left: 10px; bottom: 18px; z-index: 3; border: 1.5px solid var(--ink); border-radius: 10px; overflow: hidden; } .at button { padding: 0 11px; font-size: .9rem; white-space: nowrap; } .at button + button { border-left-width: 1.5px; } .at button:disabled { background: #e9e2cd; cursor: default; } .picture .mystop { z-index: 3; } .made { position: absolute; left: 10px; bottom: 1px; z-index: 2; margin: 0; padding: 0 4px; border-radius: 4px; background: rgba(255,255,255,.72); font-size: .56rem; font-weight: 600; line-height: 1.5; pointer-events: none; }
+.next li[data-car] { cursor: pointer; } .next li.shown { margin: 0 -12px; padding: 0 12px 0 8px; border-left: 4px solid var(--plate); background: #fff; } .next p small.in-pic { color: var(--plate); font-weight: 800; }
+.opens { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; margin: 6px 14px 12px; } .open.quiet { background: #fff; color: var(--plate); }
+.open { min-height: 44px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--plate); color: #fff; font-weight: 800; }
+/* Pick a Line: a sheet from the bottom menu, every line as its badge. */
+.kind { display: block; width: calc(100% - 18px); min-height: 44px; margin: 9px; padding: 6px 34px 6px 12px; border: 1.5px solid var(--ink); border-radius: 9px; font-size: 1.05rem; font-weight: 800; color: var(--plate); -webkit-appearance: none; appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a1f2b' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center / 12px; }
+.shade { position: absolute; inset: 0; z-index: 8; background: rgba(8, 24, 16, .55); opacity: 0; pointer-events: none; transition: opacity .25s; } .shade.on { opacity: 1; pointer-events: auto; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 76px; z-index: 9; display: flex; flex-direction: column; max-height: calc(100% - 96px); border-radius: 20px 20px 0 0; background: var(--paper); overflow: hidden; transform: translateY(calc(100% + 80px)); visibility: hidden; transition: transform .32s cubic-bezier(.2,.8,.25,1), visibility 0s .32s; } .sheet.on { transform: none; visibility: visible; transition: transform .32s cubic-bezier(.2,.8,.25,1); }
+.stage + .shade, .stage ~ .sheet { display: none; } @media (prefers-reduced-motion: reduce) { .sheet, .sheet.on, .shade { transition: none; } }
+.sheet header { flex: none; display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; min-height: 52px; padding: 0 6px; background: var(--sky); } .sheet header b { grid-column: 2; text-align: center; font-size: 1.15rem; font-weight: 800; } .sheet .shut { cursor: pointer; }
+.sheet-in { overflow-y: auto; padding: 4px 10px 32px; scrollbar-width: none; } .sheet-in::-webkit-scrollbar { display: none; } .sheet h3 { margin: 10px 4px 6px; font-size: .98rem; font-weight: 800; } .sheet .kind { width: 100%; margin: 0; }
+.lines { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 2px; } .lines button { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 68px; padding: 6px 1px 4px; border: 0; border-radius: 12px; background: none; } .lines button:active, .lines [aria-current] { background: #fff; box-shadow: inset 0 0 0 2px var(--ink); }
+.lines .badge { min-width: 46px; height: 31px; font-style: normal; font-size: 1rem; } .lines span { font-size: .75rem; font-weight: 700; line-height: 1.15; text-align: center; text-wrap: balance; }
+.lines .badge { position: relative; } .timed-mark { position: absolute; top: -9px; right: -10px; width: 18px; height: 18px; padding: 1.5px; border-radius: 50%; background: var(--ink); fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.car, .face { display: block; width: 100%; height: auto; } .car.right { transform: scaleX(-1); }
+/* Which way. Gold always runs up the line. */
+.ways { display: grid; grid-template-columns: 1fr 1fr; }
+.ways > * { display: block; padding: 9px 12px; border: 0; line-height: 1.2; text-align: left; background: #fff; color: var(--ink); overflow: hidden; }
+.ways > :last-child { text-align: right; }
+.ways em { display: block; font-style: normal; font-size: 1.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+.ways b { display: block; font-size: 1.02rem; font-weight: 800; white-space: nowrap; }
+.ways span { display: block; font-size: .8rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ways .up.on, .strip-head .up { background: var(--up); }
+.ways .down.on, .strip-head .down { background: var(--lane); color: #fff; }
+.scene { position: relative; }
+.scene svg { display: block; width: 100%; height: auto; }
+.mystop { position: absolute; left: 10px; top: 8px; display: flex; align-items: center; gap: 7px; max-width: 70%; min-height: 38px; padding: 3px 12px; border: 2px solid var(--ink); border-radius: 9px; background: var(--plate); color: #fff; font-weight: 800; }
+.mystop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mystop svg { flex: none; width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mystop.right { left: auto; right: 10px; }
+.scene text { fill: var(--ink); } .scene .lit { fill: #fff; }
+/* One step at a time: the stop, then which way, then the street. */
+[data-step=stop] .look, [data-step=way] .look, [data-step=stop] .picture:not(.full), [data-step=way] .picture:not(.full), [data-step=stop] .next, [data-step=stop] .pretend, [data-step=stop] .which, [data-step=way] .next, [data-step=way] .pretend, [data-step=way] .ways:not(.strip-head), [data-step=all] .which, [data-step=way] .find, [data-step=all] .find { display: none; }
+[data-step=stop] .ways button { cursor: default; } [data-step=stop] .strip-head { display: none; } [data-step=stop] .strip { padding-top: 4px; }
+[data-step=stop] .who { font-size: 0; } [data-step=stop] .who small { display: none; }   /* picking a stop: only its name and what is there */
+[data-step=stop] .stop { min-height: 44px; } [data-step=stop] .stop.street { min-height: 34px; } [data-step=stop] .stop button { font-size: 1rem; font-weight: 700; line-height: 1.12; padding-top: 5px; padding-bottom: 5px; white-space: normal; text-wrap: balance; }
+.which { padding: 14px 12px 12px; text-align: center; } .which .mystop { position: static; display: inline-flex; max-width: 100%; }
+.which h3 { margin: 12px 0 10px; font-size: 1.25rem; font-weight: 800; }
+#which { display: grid; gap: 10px; } #which button { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: center; min-height: 74px; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 13px; line-height: 1.2; }
+#which i { font-style: normal; text-align: left; } #which i + i { text-align: right; } #which b, #which span, #which small, #which em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#which b { font-size: 1.15rem; font-weight: 800; } #which span { font-size: .9rem; font-weight: 600; } #which em { font-style: normal; font-size: 1.5rem; font-weight: 800; } #which small { font-size: .8rem; font-weight: 700; }
+#which .up { background: var(--up); color: var(--ink); } #which .down { background: var(--lane); color: #fff; }
+.find { display: block; width: calc(100% - 24px); min-height: 44px; margin: 10px 12px 2px; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-weight: 700; -webkit-appearance: none; appearance: none; } .find::placeholder { color: #4d5a52; opacity: 1; }
+.none { margin: 0; padding: 14px 12px 22px; text-align: center; font-weight: 700; }
+/* From the timetable, never live: pale vehicles, a dark strip that says so, and a clock instead of the green dot. */
+.ghost { filter: saturate(.75) contrast(.66) brightness(1.18); }
+.timed-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; min-height: 36px; background: var(--ink); color: #fff; font-weight: 800; }
+.timed-note svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+.timetable .clock i { background: none; box-shadow: inset 0 0 0 2px var(--ink); }
+.next .timed { grid-template-columns: 78px 50px minmax(0,1fr) 84px; } .next .timed time { font-size: .98rem; }
+.next { list-style: none; margin: 0; padding: 2px 12px 6px; }
+.next li { display: grid; grid-template-columns: 72px 54px minmax(0,1fr) 90px; gap: 5px; align-items: center; min-height: 58px; }
+.next li + li { border-top: 1px solid var(--rule); }
+.next time { font-size: 1.1rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.next .pic { display: block; }
+.next p { margin: 0; padding: 5px 0; line-height: 1.2; font-size: .92rem; font-weight: 700; overflow-wrap: normal; }
+.next p small { display: block; font-size: .8rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next p.long { font-size: .8rem; } .next p.long small { font-size: .8rem; } .next .free p { grid-column: 3 / -1; font-size: .92rem; }
+.seats { font-size: .72rem; font-weight: 700; line-height: 1.15; text-align: center; white-space: nowrap; }
+.seats svg { display: block; width: 74px; height: 22px; margin: 0 auto 2px; }
+.seats .usual { display: block; font-size: 1.15rem; line-height: 1.1; font-weight: 800; }
+.next p small.still { color: #a3161f; font-weight: 800; font-size: .74rem; }
+.turn { width: 15px; height: 15px; margin-left: 5px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pretend { display: block; width: calc(100% - 24px); min-height: 44px; margin: 2px 12px 12px; border: 1.5px solid var(--ink); border-radius: 9px; background: #fff; color: var(--plate); font-weight: 800; }
+[hidden] { display: none !important; }
+.cars { display: flex; gap: 3px; justify-self: start; padding-bottom: 4px; border-bottom: 3px solid #6d7a73; } .cars b { box-sizing: border-box; width: 42px; height: 28px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 5px; background: #fff; color: var(--ink); font-size: .88rem; font-weight: 800; font-variant-numeric: tabular-nums; } .cars.up b:first-child { border-radius: 14px 5px 5px 5px; padding-left: 3px; background: var(--up); } .cars.down b:last-child { border-radius: 5px 14px 5px 5px; padding-right: 3px; background: var(--lane); color: #fff; }
+.next .cars { grid-column: 2 / -1; margin: -4px 0 9px; } .one-car .cars { grid-column: 1 / -1; order: 1; margin: -2px 0 6px; }
+.next .nothing { display: block; padding: 18px 0; text-align: center; font-weight: 700; min-height: 0; }
+/* The whole line, as on Running Now. */
+.strip-head { padding: 9px 12px 0; } .strip-head .up { border-radius: 10px 0 0 0; } .strip-head .down { border-radius: 0 10px 0 0; }
+.strip { --w: 30px; padding: 0 12px 12px; }
+.stop { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; justify-items: center; min-height: 31px; padding: 0 var(--w); }
+.stop.end, .stop.mine { min-height: 42px; }
+.lane { position: absolute; top: 0; bottom: 0; width: var(--w); }
+.lane.up { left: 0; background: var(--up); } .lane.down { right: 0; background: var(--lane); }
+.lane.slow { background-image: repeating-linear-gradient(45deg, #b3261e 0 7px, transparent 7px 14px); }
+.stop:last-child .lane { border-radius: 0 0 10px 10px; }
+.lane::after { content: ""; position: absolute; top: calc(50% - 5px); left: calc(50% - 5px); width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.lane.none::after, .street .lane::after { display: none; }
+.end .lane::after { width: 16px; height: 16px; top: calc(50% - 8px); left: calc(50% - 8px); border-width: 3px; }
+.stop button { max-width: 100%; border: 0; background: none; padding: 0 9px; line-height: 27px; border-radius: 7px; font-size: .92rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stop button::after { content: ""; position: absolute; inset: 0; }
+.end button { background: #fff; border: 1.5px solid var(--ink); font-weight: 800; }
+.street { min-height: 34px; } .street b { grid-column: 1 / -1; padding: 1px 12px; border-radius: 6px; background: var(--sky); font-size: .84rem; font-weight: 800; }
+.stop.hu, .stop.hd { min-height: 46px; grid-template-columns: minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr); }
+.stop.hu::before, .stop.hd::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: calc(var(--w) - 1px); right: calc(var(--w) - 1px); }
+.stop.hu::before { right: calc(var(--w) + 10px); background: var(--up); border-radius: 0 9px 9px 0; }
+.stop.hd::before { left: calc(var(--w) + 10px); background: var(--lane); border-radius: 9px 0 0 9px; }
+.stop.hu.hd::before { left: calc(var(--w) - 1px); right: calc(var(--w) - 1px); border-radius: 0; background: linear-gradient(90deg, var(--up) 50%, var(--lane) 0); }
+.stop.hu button, .stop.hd button { position: relative; padding: 0 5px; font-size: .88rem; font-weight: 800; background: none; border-color: transparent; }
+.stop.hd button { color: #fff; } .stop.hu.hd button { background: #fff; color: var(--ink); }
+.stop.mine button, .stop.mine.hu button, .stop.mine.hd button { background: var(--plate); color: #fff; font-weight: 800; }
+.who { position: relative; line-height: 1.12; padding: 0 5px; white-space: nowrap; font-size: .88rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.who small { display: block; font-size: .7rem; font-weight: 700; }
+.who.up { justify-self: start; padding-left: 8px; } .who.down { justify-self: end; padding-right: 8px; color: #fff; text-align: right; }
+.rider { position: absolute; z-index: 2; width: 20px; pointer-events: none; top: calc(50% - 12px); }
+.rider.up { left: 5px; } .rider.down { right: 5px; }
+.tip { position: absolute; left: 4.5px; width: 11px; height: 11px; } .tip path { fill: var(--ink); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
+.tip.n { top: -11px; } .tip.s { bottom: -9px; }
+.key { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 10px 12px 0; font-size: .86rem; font-weight: 700; }
+.key span { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .key .turn { margin: 0; }
+.key i { width: 26px; height: 16px; border-radius: 4px; background: var(--up) repeating-linear-gradient(45deg, #b3261e 0 5px, transparent 5px 10px); }
+.tabs { position: relative; z-index: 10; flex: none; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); height: 76px; padding: 9px 4px 0; background: #0a1c11; color: #f5f1e3; border-top: 1px solid #2c4436; }
+.tabs span, .tabs button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 0; border: 0; background: none; font-size: .72rem; font-weight: 700; color: inherit; white-space: nowrap; }
+.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .tabs button { color: var(--band); } .tabs .go { gap: 3px; margin-top: -24px; color: #fff; font-size: .78rem; font-weight: 800; } .go i { display: grid; place-items: center; width: 50px; height: 50px; border: 3px solid #f5f1e3; border-radius: 50%; background: var(--plate); }
+</style>
+</head>
+<body data-view="all">
+<div class="stage">
+  <div class="every"><h2>All Lines</h2>
+    <section class="phone" aria-label="All Lines">
+      <header class="top" aria-label="Out now"><p><b id="out-trolleys"></b>Trolleys</p><p><b id="out-trains"></b>Trains</p><p><b id="out-buses"></b>Buses</p><p class="when"><span><i></i><span data-clock></span></span>Mock-Up, Dec 31</p></header>
+      <div class="map-box" id="map-box"><div class="map" id="map" role="img" aria-label="A map of every line, with the vehicles out now"></div>
+        <div class="map-tools" id="map-tools"><button class="bus-on" id="bus-switch" type="button" role="switch" aria-checked="false" aria-label="Show Buses on the Map"><svg viewBox="0 0 29 20" aria-hidden="true"><rect x="1" y="2" width="27" height="14" rx="3" fill="#fff" stroke="#15211b" stroke-width="1.8"/><path d="M4 5h4v5H4zM10 5h4v5h-4zM16 5h4v5h-4zM22 5h4v5h-4z" fill="#15211b"/><rect class="lit" x="25" y="11.500" width="3" height="3" rx="1"/><circle cx="8" cy="16.500" r="2.700" fill="#15211b" stroke="#fff"/><circle cx="21" cy="16.500" r="2.700" fill="#15211b" stroke="#fff"/></svg>Buses<i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.500l2.700 2.700L10 3.200" fill="none" stroke="#15211b" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button><button type="button" class="to3d" id="three-all" hidden><span class="still"><em>3D</em></span><i class="badge"></i></button><select class="kind" id="buses" hidden aria-label="Which bus route"></select></div>
+        <div class="zoom"><button type="button" id="north" aria-label="Turn the map back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 17-5-4-5 4z" fill="currentColor"/></svg></button><button type="button" id="zoom-all" aria-label="See Every Line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></div>
+        <div class="map-foot" id="osm"><div id="level-key" class="level-box" hidden><button class="switch" id="level-switch" type="button" role="switch" aria-checked="true"><b>3D Map</b><i><em></em></i></button><div class="level-key"><p><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M1 8h32" stroke="#7f8b86" stroke-width="3"/><rect x="8" y="13" width="18" height="8" rx="2" fill="#14211a"/></svg><b id="n-under"></b><small>Underground</small></p><p><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M1 18.500h32" stroke="#7f8b86" stroke-width="3"/><rect x="8" y="8" width="18" height="8" rx="2" fill="#14211a"/></svg><b id="n-street"></b><small>Street Level</small></p><p><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M1 22.500h32" stroke="#7f8b86" stroke-width="3"/><path d="M1 12h32M7 12v10M27 12v10" stroke="#4d6a63" stroke-width="2.600"/><rect x="8" y="2" width="18" height="8" rx="2" fill="#14211a"/></svg><b id="n-raised"></b><small>Raised</small></p></div><div class="level-key two"><p><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M17 1v22" stroke="#7f8b86" stroke-width="9"/><path d="M1 12h32" stroke="#3d4a52" stroke-width="3"/><path d="M11 6l12 12M23 6L11 18" stroke="#14211a" stroke-width="5" stroke-linecap="round"/><path d="M11 6l12 12M23 6L11 18" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/></svg><b id="n-rail"></b><small>Road Crossings, Trains</small></p><p><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M17 1v22" stroke="#7f8b86" stroke-width="9"/><path d="M1 12h32" stroke="#3d4a52" stroke-width="3"/><path d="M11 6l12 12M23 6L11 18" stroke="#b01c50" stroke-width="5" stroke-linecap="round"/><path d="M11 6l12 12M23 6L11 18" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/></svg><b id="n-trolley"></b><small>Road Crossings, Trolleys</small></p></div></div><button type="button" id="details" aria-expanded="false" aria-controls="level-key">Details<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 6.500l5-5 5 5"/></svg></button><span>© OpenStreetMap contributors<br>City of Philadelphia</span></div>
+      </div>
+      <div class="map-card" id="map-card" hidden></div>
+      <nav class="tabs" data-tabs></nav>
+    </section></div>
+  <div class="one"><h2>One Line</h2>
+    <section class="phone" id="line" aria-label="One Line">
+      <header class="band"><button class="back" id="back" aria-label="All Lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="pick" data-pick aria-haspopup="dialog"><i class="badge" id="badge" style="font-style:normal"></i><span id="line-name"></span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button><span class="clock"><i></i><span data-clock></span></span></header>
+      <div class="scroll" id="scroll-one">
+        <button type="button" class="see3d" id="three-one" hidden><span class="still"><em>3D</em></span><span><b></b><small></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <div class="card">
+          <div class="ways" id="ways"><button class="up"><em></em><b></b><span></span></button><button class="down"><em></em><b></b><span></span></button></div>
+          <p class="timed-note" id="timed" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>Timetable, Not Live</p>
+          <div class="which"><button class="mystop" id="sign-2" type="button" aria-label="Change your stop"><span id="mystop-2"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19z"/><path d="M14 6l4 4"/></svg></button><h3>Which Way?</h3>
+            <div id="which"><button class="up" type="button"><i><b></b><span></span></i><i><em></em><small></small></i></button><button class="down" type="button"><i><b></b><span></span></i><i><em></em><small></small></i></button></div></div>
+          <div class="look" id="look" role="group" aria-label="The picture"><button type="button" data-look="3d">3D</button><button type="button" data-look="side">Side View</button></div>
+          <div class="picture" id="picture"><div class="scene"><svg id="scene" viewBox="0 0 378 244" aria-hidden="true"><g id="far"></g><g id="near-lane"></g></svg></div>
+            <div class="near" id="near"><canvas id="close" aria-hidden="true"></canvas></div>
+            <button type="button" class="bigger" id="bigger" aria-label="Full Screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+            <div class="look at" id="at" role="group" aria-label="Where to look"><button type="button" data-at="ride">Where It Is</button><button type="button" data-at="stop">Where to Wait</button></div><p class="made">© OpenStreetMap, City of Philadelphia, DVRPC, U.S. Census, FEMA</p>
+            <button class="mystop" id="sign" type="button" aria-label="Change your stop"><span id="mystop"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19z"/><path d="M14 6l4 4"/></svg></button></div>
+          <ol class="next" id="next"></ol>
+          <button class="pretend" id="pretend" type="button"></button>
+        </div>
+        <div class="card"><h3 class="head" id="strip-title"></h3><input class="find" id="find" type="search" placeholder="Find a Stop" aria-label="Find a stop" autocomplete="off"><div class="key" id="key" hidden><span id="key-slow"><i></i>Slow Right Now</span><span id="key-turn"><svg class="turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 18V8a4 4 0 0 1 8 0v7M11 12l3 3.500 3-3.500"/></svg>Turnaround</span><span id="key-side"><svg class="turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18V2M10 15c5-1 5-9 0-10"/></svg>Siding</span></div>
+          <div class="ways strip-head" id="strip-head"><p class="up" style="margin:0"><b></b><span></span></p><p class="down" style="margin:0"><b></b><span></span></p></div>
+          <div class="strip" id="strip"></div><p class="none" id="none" hidden>No Stop by That Name</p></div>
+      </div>
+      <nav class="tabs" data-tabs></nav>
+    </section></div>
+</div>
+<div class="shade" id="shade"></div><section class="sheet" id="sheet" role="dialog" aria-labelledby="sheet-name" inert></section>
+<p class="note" id="note"></p>
+<script src="data.js"></script>
+<script src="gps.js"></script>
+<script src="art.js"></script>
+<script src="ground.js"></script>
+<script src="real.js"></script>
+<script src="levels.js"></script>
+<script src="three.js"></script>
+<script src="mock.js"></script>
+</body>
+</html>

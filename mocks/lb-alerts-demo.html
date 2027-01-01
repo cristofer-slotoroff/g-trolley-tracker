@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line Alert Overview: L And B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* Type and line colors follow septa.org (Roboto, L #0097D6, B #F26100, yellow #FFC107).
+   One system: a dark ground, filled headers, and one shaded alert tile used everywhere.
+   Every label and value is one short line. Only SEPTA's own sentences (under Details) wrap. */
+:root { --ground: #1b1e22; --ink: #16191c; --a: #eceff3; --b: #d6dce3; --label: #454c53; --slate: #3a4756; --warn: #FFC107; --ok: #2e7d4f; --okbg: #bfe6cb; --bad: #b3261e; }
+* { box-sizing: border-box; }
+html { font: 16px/1.4 Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--ground); }
+body { margin: 0; }
+h1, h2 { margin: 0; }
+button { font: inherit; cursor: pointer; color: var(--ink); }
+h1, h2, button, summary, .k, .v, .tt, .ts, .stat, .gz b, .gz span, .hfacts div, .gt, .kg span, .kh, .end, .tag, .one { white-space: nowrap; }
+.in { max-width: 1180px; margin-inline: auto; padding-inline: 24px; }
+
+/* Title band */
+.band { background: #000; color: #fff; }
+.band .in { display: flex; align-items: center; justify-content: space-between; gap: 14px 30px; flex-wrap: wrap; padding-block: 18px; }
+h1 { font-size: 32px; font-weight: 700; line-height: 1.15; }
+.lv { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.pulse { width: 12px; height: 12px; border-radius: 50%; background: #3ddc84; animation: pulse 1.8s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,132,.7); } 70% { box-shadow: 0 0 0 10px rgba(61,220,132,0); } 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0); } }
+.live { display: flex; flex-wrap: wrap; gap: 10px; }
+.main { background: var(--warn); color: #000; border: 1px solid var(--warn); border-radius: 6px; padding: 8px 14px; font-weight: 700; }
+.quiet { background: #000; color: #fff; border: 1px solid #fff; border-radius: 6px; padding: 8px 14px; font-weight: 500; }
+.glance { order: 5; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 12px; }
+.gz { flex: 1 1 340px; display: grid; grid-template-columns: 44px 1fr auto; gap: 0 12px; align-items: center; border-radius: 8px; padding: 9px 14px; color: #000; text-decoration: none; }
+.gz.warn { background: var(--warn); }
+.gz.ok { background: var(--okbg); }
+.gz > svg { width: 44px; height: 44px; }
+.gz b { display: block; font-size: 13.5px; font-weight: 700; }
+.gz .hd { display: block; font-size: 21px; font-weight: 700; line-height: 1.2; }
+.gz .sb { display: block; font-weight: 500; font-size: 15px; }
+.gz .go { font-weight: 700; display: flex; align-items: center; gap: 4px; }
+.gz .go svg { width: 14px; height: 14px; }
+
+/* Panels and filled headers */
+.panel { border-radius: 10px; overflow: hidden; margin-top: 16px; background: var(--a); }
+.phead { display: flex; align-items: center; justify-content: space-between; gap: 8px 28px; flex-wrap: wrap; padding: 11px 16px; color: #fff; background: var(--slate); }
+.phead.green { background: var(--ok); }
+.phead h2 { font-size: 21px; font-weight: 700; display: flex; align-items: center; gap: 12px; }
+.phead h2 svg { width: 32px; height: 32px; flex: none; }
+.hfacts { display: flex; gap: 4px 26px; }
+.hfacts b { display: block; font-size: 12.5px; font-weight: 500; }
+.hfacts span { font-size: 17px; font-weight: 700; }
+.hfacts .tag { font-size: 10.5px; vertical-align: 2px; }
+
+/* Whole-line status: one filled bar per line, yellow or green */
+.global.warn { background: var(--warn); }
+.global.ok { background: var(--okbg); }
+.gbar { display: flex; align-items: center; gap: 10px; padding: 9px 16px; }
+.gbar > svg { width: 46px; height: 35px; flex: none; margin-left: -6px; }
+.gt { font-size: 20px; font-weight: 700; }
+.global .tiles { background: none; gap: 8px; padding: 0 14px 14px; }
+.global .tile { border-radius: 6px; }
+
+/* The one alert tile */
+.tiles { display: flex; flex-wrap: wrap; gap: 2px; background: var(--ground); }
+.tile { flex: 1 1 340px; min-width: 0; background: var(--a); padding: 13px 16px; display: flex; flex-direction: column; }
+.tile:nth-child(even) { background: var(--b); }
+.th { display: grid; grid-template-columns: 46px 1fr auto; gap: 0 8px; align-items: center; margin-left: -6px; }
+.th > svg { width: 46px; height: 35px; }
+.tt { font-size: 18px; font-weight: 700; line-height: 1.25; }
+.ts { font-weight: 500; }
+.tg { display: flex; gap: 5px; align-items: center; align-self: start; }
+.tg svg { width: 22px; height: 22px; }
+.rows { margin: 10px 0 0; }
+.rows > div { display: grid; grid-template-columns: 88px 1fr; align-items: center; min-height: 27px; border-top: 1px solid rgba(22,25,28,.16); }
+.k { font-size: 12.5px; font-weight: 700; color: var(--label); margin: 0; }
+.v { font-weight: 500; margin: 0; display: flex; align-items: center; gap: 6px; }
+.v > svg { width: 20px; height: 20px; flex: none; }
+.sq { display: inline-block; width: 10px; height: 10px; flex: none; }
+.tf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(22,25,28,.16); }
+.tiles:not(:has(.tile.on)) .tf { margin-top: auto; }
+.stat { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; }
+.stat i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
+.stat i.wait { background: none; box-shadow: inset 0 0 0 2px var(--ink); }
+.dbtn, .tog { background: none; border: 1.5px solid var(--ink); border-radius: 6px; padding: 3px 9px; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 5px; }
+.dbtn svg, .tog svg { width: 13px; height: 13px; transition: transform .15s; }
+.tile.on .dbtn svg { transform: rotate(180deg); }
+.from { display: none; margin-top: 10px; background: rgba(255,255,255,.6); border-radius: 6px; padding: 9px 12px; }
+.tile.on .from { display: block; }
+.from p { margin: 2px 0 0; text-wrap: pretty; }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em; border-radius: 4px; padding: 2px 6px; line-height: 1.35; }
+.tag.new { background: var(--ink); color: #fff; }
+.tag.sample { background: #fff; color: var(--bad); box-shadow: inset 0 0 0 1.5px var(--bad); }
+
+/* Line strip */
+.strip { padding: 8px 16px 4px; }
+.strip svg { display: block; width: 100%; height: auto; }
+svg text { font-family: Roboto, "Helvetica Neue", Arial, sans-serif; }
+.vline { display: none; }
+
+/* Station alerts open and close */
+details.sec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 16px; font-weight: 700; font-size: 17px; background: var(--slate); color: #fff; }
+details.sec > summary::-webkit-details-marker { display: none; }
+.tog { border-color: #fff; color: #fff; }
+details[open] > summary .tog svg { transform: rotate(180deg); }
+details[open] > summary .tog .s, details:not([open]) > summary .tog .h { display: none; }
+
+.one { padding: 12px 16px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.one svg { width: 46px; height: 35px; flex: none; margin-left: -6px; }
+
+/* Key */
+.kh { background: var(--b); padding: 5px 16px; font-size: 12.5px; font-weight: 700; color: var(--label); }
+.kg { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; gap: 0 14px; padding: 4px 26px 4px 10px; }
+.kg.five { grid-template-columns: repeat(5, auto); }
+.kg span { display: flex; align-items: center; gap: 4px; font-weight: 500; font-size: 15px; min-height: 34px; }
+.kg svg { width: 40px; height: 30px; flex: none; }
+.kg.why span { gap: 9px; padding-left: 8px; }
+.kg.why svg { width: 22px; height: 22px; }
+
+footer { padding-block: 18px 40px; display: flex; flex-wrap: wrap; gap: 8px 30px; justify-content: space-between; font-size: 14px; color: #fff; }
+footer a { color: #8fd0ff; text-decoration: none; font-weight: 500; }
+#audit { position: relative; z-index: 9; margin: 0; padding: 10px; background: #ff0; color: #000; font: 13px/1.3 monospace; white-space: pre-wrap; }
+
+@media (max-width: 1100px) {
+  .kg, .kg.five { grid-template-columns: repeat(3, 1fr); justify-content: stretch; padding-right: 10px; }
+  .kg.five span:last-child { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+  .in { padding-inline: 12px; }
+  h1 { font-size: 27px; flex: 1 1 100%; }
+  .lv { flex: 1 1 100%; }
+  .live { width: 100%; }
+  .main, .quiet { flex: 1 1 100%; }
+  .glance { order: 0; gap: 8px; }
+  .gz { flex-basis: 100%; grid-template-columns: 40px 1fr; padding: 9px 12px; }
+  .gz > svg { width: 40px; height: 40px; }
+  .gz .hd { font-size: 20px; }
+  .gz .go { display: none; }
+  .phead { padding: 11px 14px; }
+  .phead h2 { font-size: 20px; flex: 1 1 100%; }
+  .gbar { padding: 9px 14px; }
+  .gt { font-size: 19px; }
+  .global .tiles { padding: 0 8px 8px; }
+  .tile { flex-basis: 100%; padding: 13px 14px; }
+  .rows > div { grid-template-columns: 78px 1fr; }
+  .v { font-size: 15px; }
+  .strip { display: none; }
+  .vline { display: block; list-style: none; margin: 0; padding: 12px 14px 8px; position: relative; }
+  .vline::before { content: ""; position: absolute; left: 30px; top: 26px; bottom: 22px; width: 8px; border-radius: 4px; background: var(--c); }
+  .vline.warn::before { box-shadow: 0 0 0 5px var(--warn); }
+  .vline li { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: 0 10px; align-items: center; padding: 5px 0; }
+  .vline li > i { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2.5px solid var(--ink); justify-self: center; grid-row: 1; }
+  .vline li > svg { width: 48px; height: 48px; grid-row: 1 / 3; margin: -5px 0 -5px -4px; }
+  .vline li.gap { padding: 8px 0; }
+  .vline li.gap > i { width: 6px; height: 6px; border: 0; background: #fff; }
+  .vline b { font-weight: 700; grid-column: 2; white-space: nowrap; }
+  .vline span { grid-column: 2; font-weight: 500; white-space: nowrap; }
+  details.sec > summary { padding: 9px 14px; }
+  .kg, .kg.five { grid-template-columns: repeat(2, 1fr); gap: 0; padding: 4px 6px; }
+  .kg span { font-size: 14.5px; }
+}
+</style>
+</head>
+<body>
+
+<div class="band"><div class="in">
+  <h1>Line Alert Overview</h1>
+  <div class="lv"><span class="pulse"></span>Live: Checked <span id="chk"></span></div>
+  <div class="glance" id="glance"></div>
+  <div class="live">
+    <button class="main" type="button">Check For New Alerts</button>
+    <button class="quiet" type="button">Get Alerts For My Stations</button>
+  </div>
+</div></div>
+
+<div class="in">
+  <div id="lines"></div>
+
+  <section class="panel">
+    <div class="phead"><h2>Later Today And Coming Up</h2></div>
+    <div class="tiles" id="later"></div>
+  </section>
+
+  <section class="panel">
+    <div class="phead green"><h2>Cleared Today</h2></div>
+    <div id="cleared"></div>
+  </section>
+
+  <section class="panel">
+    <div class="phead"><h2>Key</h2></div>
+    <div id="key"></div>
+  </section>
+
+  <footer>
+    <div>Built by Hipnopaideia T&amp;L LLC from SEPTA's public alerts and timetable. Not&nbsp;a&nbsp;SEPTA&nbsp;page.</div>
+    <a href="#">Same Data As A Feed (GTFS-Realtime)</a>
+  </footer>
+</div>
+
+<script>
+// A real read of SEPTA's GTFS-Realtime alerts feed: Dec 10, 2026, 8:19:23 AM. PREV is the read before it.
+var NOW = new Date(2026, 11, 10, 8, 19, 35), PREV = '7:53 AM', CHECKED = '8:19 AM';
+var INK = '#16191c';
+
+// Line squares: the same shapes septa.org draws for the L and the B. "inv" is the white square for a colored header.
+var LPATH = 'M22.46 33.56H32.67V37.42H17.65V14.09H22.46V33.56Z';
+var BPATH = 'M8.72 38.2V14.18H17.13C20.04 14.18 22.25 14.74 23.76 15.85C25.27 16.97 26.02 18.6 26.02 20.76C26.02 21.94 25.72 22.97 25.11 23.87C24.51 24.77 23.66 25.42 22.59 25.84C23.82 26.15 24.79 26.77 25.5 27.7C26.21 28.63 26.56 29.78 26.56 31.13C26.56 33.44 25.82 35.19 24.35 36.38C22.88 37.57 20.78 38.17 18.05 38.19H8.71L8.72 38.2ZM13.67 24.24H17.33C19.83 24.2 21.07 23.2 21.07 21.25C21.07 20.16 20.75 19.38 20.12 18.9C19.49 18.42 18.49 18.18 17.13 18.18H13.67V24.23V24.24ZM13.67 27.74V34.22H17.91C19.08 34.22 19.99 33.94 20.64 33.39C21.29 32.83 21.62 32.07 21.62 31.09C21.62 28.89 20.48 27.77 18.21 27.74H13.67Z';
+function badge(k, inv) {
+  var c = LINES[k].hex, bg = inv ? '#fff' : c, fg = inv ? c : '#fff';
+  return '<svg viewBox="0 0 51 51" aria-label="' + k + '"><rect width="51" height="51" fill="' + bg + '"/>' +
+    (k === 'L' ? '<path d="' + LPATH + '" fill="' + fg + '"/>' : '<path transform="translate(7.9 -0.4)" d="' + BPATH + '" fill="' + fg + '"/>') + '</svg>';
+}
+
+// "sched" is SEPTA's timetable for Thursday, Dec 10 (gap between trains at 15th St/City Hall, 8 to 9 AM).
+// "dep" for the L is SEPTA's own alert of 8:08 AM. "Next Train" stays empty: the L and B have no train tracking yet.
+// "total" is the stations drawn: 28 on the L, and the B's 22 from Fern Rock to NRG (the Broad-Ridge Spur's two more are not drawn).
+var LINES = {
+  L: { name: 'Market-Frankford Line', hex: '#0097D6', right: 'Eastbound', left: 'Westbound', west: '69th St', east: 'Frankford',
+       dep: '~8m', sched: '6m', total: 28, sum: '~8m Departures; +2m vs. Usual',
+       stops: ['69th St Transit Center','Millbourne','63rd St','60th St','56th St','52nd St','46th St','40th St','34th St','Drexel Station at 30th St','15th St/City Hall','13th St','11th St','8th-Market','5th St/Independence Hall','2nd St','Spring Garden','Front-Girard','Berks','York-Dauphin','Huntingdon','Somerset','Kensington-Allegheny','Tioga','Erie-Torresdale','Church','Arrott Transit Center','Frankford Transit Center'] },
+  B: { name: 'Broad Street Line', hex: '#F26100', right: 'Southbound', left: 'Northbound', west: 'Fern Rock', east: 'NRG Station',
+       dep: '7m', sched: '7m', total: 22, sum: '7m Departures; On Schedule',
+       stops: ['Fern Rock Transit Center','Olney Transit Center','Logan','Wyoming','Hunting Park','Erie','Broad-Allegheny','North Philadelphia','Susquehanna-Dauphin','Cecil B. Moore','Broad-Girard','Fairmount','Broad-Spring Garden','Race-Vine','15th St/City Hall','Walnut-Locust','Lombard-South','Ellsworth-Federal','Tasker-Morris','Snyder','Oregon','NRG Station'] }
+};
+
+// ---- What changed: one symbol system, used in the key, on the lines, and on every tile ----
+var KIND = {
+  closed:   { label: 'Station Closed',       c: '#c8102e' },
+  part:     { label: 'Entrance/Exit Closed', c: '#16191c' },
+  elevator: { label: 'Elevator Out',         c: '#FFC107' },
+  board:    { label: 'Boarding Change',      c: '#7b1fa2' },
+  wait:     { label: 'Longer Waits',         c: '#f59f00' },
+  schedule: { label: 'Schedule Change',      c: '#1d4e89' }
+};
+function glyph(kind, o) {
+  o = o || {};
+  if (o.state === 'cleared') return '<circle r="12.5" fill="#fff"/><circle r="11" fill="#2e7d4f"/><path d="M-5 0.5 L-1.5 4 L5.5 -3.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
+  var c = KIND[kind].c, up = o.state === 'upcoming', g = '', yellow = kind === 'elevator' || kind === 'wait';
+  var dark = yellow ? INK : c, fill = up ? '#fff' : c, ink = up ? dark : '#fff';
+  var dash = up ? ' stroke-dasharray="3.2 2.4"' : '', edge = up ? ' stroke="' + dark + '" stroke-width="2"' + dash : '';
+  if (kind === 'closed') {
+    g += '<circle r="12.5" fill="#fff"/><circle r="11" fill="' + fill + '"' + edge + '/><path d="M-4.6 -4.6 L4.6 4.6 M4.6 -4.6 L-4.6 4.6" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>';
+  } else if (kind === 'part') {
+    g += '<circle r="12.5" fill="#fff"/><circle r="11" fill="' + fill + '"' + edge + '/><rect x="-6.2" y="-2.1" width="12.4" height="4.2" rx="1" fill="' + ink + '"/>';
+  } else if (kind === 'elevator') {
+    g += '<rect x="-12" y="-12" width="24" height="24" rx="4.5" fill="#fff"/><rect x="-10.3" y="-10.3" width="20.6" height="20.6" rx="3.2" fill="' + fill + '" stroke="' + INK + '" stroke-width="1.6"' + dash + '/><path d="M0 -7 L-4.8 -1.6 H4.8 Z M0 7 L-4.8 1.6 H4.8 Z" fill="' + INK + '"/>';
+  } else if (kind === 'board') {
+    g += '<circle r="12.5" fill="#fff"/><circle r="11" fill="' + fill + '"' + edge + '/><path d="M-6 -3.4 H5.4 M2.6 -6.2 L5.4 -3.4 L2.6 -0.6 M6 3.4 H-5.4 M-2.6 0.6 L-5.4 3.4 L-2.6 6.2" fill="none" stroke="' + ink + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+  } else if (kind === 'wait') {
+    g += '<path d="M0 -12.2 L13 10 H-13 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M0 -11.2 L12 9.4 H-12 Z" fill="' + fill + '" stroke="' + INK + '" stroke-width="1.6" stroke-linejoin="round"' + dash + '/><path d="M0 -4.4 V2.6" stroke="' + INK + '" stroke-width="2.6" stroke-linecap="round"/><circle cy="6.1" r="1.5" fill="' + INK + '"/>';
+  } else if (kind === 'schedule') {
+    g += '<rect x="-12" y="-11.5" width="24" height="23.5" rx="4.5" fill="#fff"/><rect x="-10.3" y="-9" width="20.6" height="19.4" rx="3" fill="' + fill + '"' + edge + '/><rect x="-6.6" y="-3.4" width="13.2" height="10.2" rx="1" fill="' + ink + '"/><path d="M-4.6 -11.6 V-6.6 M4.6 -11.6 V-6.6" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round"/>';
+  }
+  if (o.arrow === 'd' || o.arrow === 'u') {
+    var q = o.arrow === 'u' ? -1 : 1;
+    g += '<path d="M-7 ' + (13.4 * q) + ' L0 ' + (22.6 * q) + ' L7 ' + (13.4 * q) + ' Z" fill="' + dark + '" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>';
+  } else if (o.arrow) {
+    var s = o.arrow === 'l' ? -1 : 1;
+    g += '<path d="M' + (13.4 * s) + ' -7 L' + (22.6 * s) + ' 0 L' + (13.4 * s) + ' 7 Z" fill="' + dark + '" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>';
+  }
+  if (o.clock) g += '<circle cx="9.6" cy="-10.6" r="6.6" fill="#fff" stroke="' + INK + '" stroke-width="1.6"/><path d="M9.6 -14.2 V-10.6 H12.4" fill="none" stroke="' + INK + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
+  return g;
+}
+function sym(kind, o) { return '<svg viewBox="-25 -19 50 38" aria-hidden="true">' + glyph(kind, o) + '</svg>'; }
+function vsym(kind, o) { return '<svg viewBox="-25 -25 50 50" aria-hidden="true">' + glyph(kind, { arrow: o.arrow === 'r' ? 'd' : o.arrow === 'l' ? 'u' : '', clock: o.clock, state: o.state }) + '</svg>'; }
+function arrowFor(line, dir) { var L = LINES[line]; return dir === L.right ? 'r' : dir === L.left ? 'l' : ''; }
+
+// ---- Why: one plain icon per cause. The icon is the cause; the word beside it is SEPTA's own when it gives one. ----
+var S = 'fill="none" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"', F = 'fill="' + INK + '"';
+var WHY = {
+  track:   { label: 'Track Work',   g: '<path d="M-4.5 -10 V10 M4.5 -10 V10 M-8.5 -6 H8.5 M-8.5 0 H8.5 M-8.5 6 H8.5" ' + S + '/>' },
+  maint:   { label: 'Maintenance',  g: '<path d="M9.3 -6.6 A4.6 4.6 0 1 1 6.6 -9.3" ' + S + ' stroke-width="2.6"/><path d="M1.6 -1.6 L-7.4 7.4" ' + S + ' stroke-width="3.6"/>' },
+  build:   { label: 'Construction', g: '<path d="M0 -9.5 L5.4 6 H-5.4 Z M-9.5 9 H9.5 M-2.3 -2.4 H2.3 M-3.9 2 H3.9" ' + S + '/>' },
+  equip:   { label: 'Equipment',    g: '<circle r="2.6" ' + S + '/><circle r="6.2" ' + S + '/><circle r="8.6" fill="none" stroke="' + INK + '" stroke-width="3.2" stroke-dasharray="3.38 3.38"/>' },
+  staff:   { label: 'Staffing',     g: '<circle cy="-5.6" r="3.8" ' + F + '/><path d="M-7.8 9.6 V5.6 A7.8 6.6 0 0 1 7.8 5.6 V9.6 Z" ' + F + '/>' },
+  fire:    { label: 'Fire',         g: '<path d="M0.5 -10.5 C1.5 -5 7.6 -2.5 7.6 3.2 A7.6 7.4 0 0 1 -7.6 3.2 C-7.6 0 -5.6 -2.2 -4.2 -4.8 C-3.6 -2.4 -2.6 -1.4 -1.2 -1.2 C-2 -4.8 -1.2 -8 0.5 -10.5 Z" ' + F + '/>' },
+  police:  { label: 'Police',       g: '<path d="M0 -10 L7.6 -7 V-0.5 C7.6 4.6 4.2 8.2 0 10 C-4.2 8.2 -7.6 4.6 -7.6 -0.5 V-7 Z" ' + S + '/><circle r="2.4" ' + F + '/>' },
+  medical: { label: 'Medical',      g: '<path d="M-3.2 -9.5 H3.2 V-3.2 H9.5 V3.2 H3.2 V9.5 H-3.2 V3.2 H-9.5 V-3.2 H-3.2 Z" ' + F + '/>' },
+  weather: { label: 'Weather',      g: '<path d="M-6 2.6 A4.1 4.1 0 0 1 -5.4 -5.4 A5.7 5.7 0 0 1 5.3 -4.6 A3.8 3.8 0 0 1 6 2.6 Z" ' + F + '/><path d="M-4 6 L-5.2 9.8 M0.2 6 L-1 9.8 M4.4 6 L3.2 9.8" ' + S + '/>' },
+  utility: { label: 'Water/Power',  g: '<path d="M0 -10.5 C4.6 -3.6 7.2 -0.6 7.2 3.2 A7.2 7.2 0 0 1 -7.2 3.2 C-7.2 -0.6 -4.6 -3.6 0 -10.5 Z" ' + S + '/>' },
+  holiday: { label: 'Holiday',      g: '<polygon points="0,-10.5 2.6,-3.6 10,-3.2 4.2,1.4 6.2,8.5 0,4.4 -6.2,8.5 -4.2,1.4 -10,-3.2 -2.6,-3.6" ' + F + '/>' },
+  none:    { label: 'Not Given',    g: '<circle r="9.4" ' + S + '/><text y="4.8" text-anchor="middle" font-size="13.5" font-weight="700" fill="' + INK + '">?</text>' }
+};
+function why(id) { return '<svg viewBox="-12 -12 24 24" aria-hidden="true">' + WHY[id].g + '</svg>'; }
+
+// ---- The alerts SEPTA had out at 8:19 AM. "sched" and "why" follow SEPTA's own cause for each alert. ----
+var ALERTS = [
+  { id: '140047', lines: ['L'], kind: 'wait', whole: true, title: 'Longer Waits', sub: '~8m Departures; +2m vs. Usual', sched: false, why: 'none', isNew: true,
+    start: [2026,11,10,8,8], end: null, update: '9 AM', head: 'Trains on the L are running approximately every 8 minutes today.', words: '' },
+  { id: '140043', lines: ['L'], kind: 'wait', whole: true, title: 'Canceled Trip', sub: '1 Trip; Some Longer Waits', sched: false, why: 'none', isNew: true,
+    start: [2026,11,10,7,55], end: [2026,11,10,9,22], head: 'Some riders may experience increased wait times due to a canceled trip.', words: '' },
+  { id: '138674', lines: ['L'], kind: 'part', station: 'Drexel Station at 30th St', dir: 'Both', sub: 'SW Entrance Closed', short: 'Entrance Closed', use: 'Any Other Entrance', sched: false, why: 'utility', whyTxt: 'Water Main Break',
+    start: [2026,10,3,8,0], end: null, pos: 'up',
+    head: 'Southwest Entrance Closed', words: 'The southwest entrance at Drexel Station at 30th Street is closed until further notice due to a water main break. Other entrances remain available for passenger use.' },
+  { id: '134251', lines: ['L'], kind: 'closed', station: '11th St', dir: 'Both', sub: 'Station Closed', short: 'Station Closed', use: '13th St', sched: true, why: 'build', whyTxt: 'Elevator Construction',
+    start: [2026,8,5,0,1], end: [2027,7,30,23,59], pos: 'up2',
+    head: '11th St Station Closed', words: '11th St and the 11th St concourse is closed to fast-track elevator construction and renovations. Please use 13th St during construction. For more information, visit SEPTA.org.' },
+  { id: '134569', lines: ['L', 'B'], kind: 'elevator', station: '8th-Market', dir: 'Eastbound', sub: 'Elevator Out (Eastbound)', short: 'Elevator Out (East)', use: '5th St (Step-Free East)', sched: false, why: 'equip',
+    start: [2026,7,24,0,0], end: [2026,11,20,0,0], pos: 'down',
+    head: '8th-Market Station Elevator to Eastbound Platform Out of Service', words: 'The elevator at 8th-Market Station to the eastbound platform is out of service until mid-December. For accessible eastbound travel, please use 5th St/Independence Hall Station.' },
+  { id: '139464', lines: ['B'], kind: 'part', station: 'North Philadelphia', dir: 'Northbound', sub: 'Center Exit Closed (Northbound)', short: 'Exit Closed (North)', use: 'Other Exits', sched: true, why: 'build', whyTxt: 'Gate Repairs',
+    start: [2026,10,30,12,0], end: null, pos: 'up',
+    head: 'Northbound North Philadelphia Station Center Stairway Exit Closed', words: 'The northbound North Philadelphia Station center stairway exit is closed until further notice due to gate repairs.' },
+  { id: '138673', lines: ['B'], kind: 'part', station: 'Broad-Girard', dir: 'Southbound', sub: 'Entrance Closed (Southbound)', short: 'Entrance Closed (South)', use: 'Northbound Faregates', sched: true, why: 'maint',
+    start: [2026,10,10,8,0], end: null, pos: 'down',
+    head: 'Southbound Faregate Entrance Closed', words: 'The southbound faregate entrance at Broad-Girard Station is closed until further notice. Passengers may access the platform through the faregates on the northbound side.' },
+  { id: '139783', lines: ['B'], kind: 'board', station: 'Snyder And Oregon', stations: ['Snyder', 'Oregon'], dir: 'Both', clock: true, later: true, sched: true, why: 'maint',
+    sub: 'Boarding Change: 10 PM To Close', short: 'Boarding Change (10 PM)', use: 'Southbound Platform', sinceTxt: '10 PM Tonight', untilTxt: 'Dec 11 (Each Night)', startTxt: 'Starts 10 PM Tonight',
+    start: [2026,11,9,22,0], end: [2026,11,12,2,0], pos: 'up', pos2: 'down',
+    head: 'Southbound Platform Boarding Snyder and Oregon Stations', words: 'From Monday, December 7 through Friday, December 11, from 10 pm until the end of service daily, passengers must board on the southbound platforms at Snyder and Oregon stations.' },
+  { id: '139946', lines: ['L', 'B'], kind: 'schedule', whole: true, upcoming: true, sched: true, why: 'holiday', title: 'Sunday Schedule', sub: 'Whole Line: Christmas Day',
+    sinceTxt: 'Dec 25', untilTxt: 'Dec 25 (All Day)', startTxt: 'Starts Dec 25',
+    start: [2026,11,25,0,1], end: [2026,11,25,23,59],
+    head: 'Sunday Schedule in Effect for Christmas Day', words: 'On Christmas Day, all metro routes operate on a Sunday schedule. Routes that do not have Sunday schedules do not operate.' }
+];
+// Alerts that were out at an earlier check and are gone now: { line, text, at }
+var CLEARED = [];
+
+var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function D(a) { return a ? new Date(a[0], a[1], a[2], a[3], a[4]) : null; }
+function clock(d) { var h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h < 12 ? 'AM' : 'PM'); }
+function day(d) { return MON[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== NOW.getFullYear() ? ', ' + d.getFullYear() : ''); }
+function when(d) { return d.toDateString() === NOW.toDateString() ? clock(d) : day(d); }
+function dur(ms) {
+  var min = Math.round(ms / 60000), days = min / 1440;
+  if (min < 120) return min + 'm';
+  if (min < 48 * 60) return Math.round(min / 60) + 'h';
+  if (days < 60) return Math.round(days) + ' Days';
+  return Math.round(days / 30.4) + ' Months';
+}
+ALERTS.forEach(function (a) {
+  a.s = D(a.start); a.e = D(a.end);
+  a.wait = a.later || a.upcoming;
+  a.arrow = a.station ? arrowFor(a.lines[0], a.dir) : '';
+  a.opts = { arrow: a.arrow, clock: a.clock, state: a.upcoming ? 'upcoming' : 'active' };
+});
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+var CHEV = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5 8 11l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var SAMPLE = '<span class="tag sample">SAMPLE</span>';
+document.getElementById('chk').textContent = CHECKED;
+
+// ---- The one alert tile: the same facts in the same place, everywhere ----
+function row(k, v) { return '<div><dt class="k">' + k + '</dt><dd class="v">' + v + '</dd></div>'; }
+function tile(a, showLines) {
+  var since = a.wait ? a.sinceTxt : when(a.s) + ' (' + dur(NOW - a.s) + ')';
+  var until = a.wait ? a.untilTxt : a.e ? when(a.e) + ' (' + dur(a.e - NOW) + ')' : a.update ? 'Ongoing (Update By ' + a.update + ') ' + SAMPLE : 'Ongoing';
+  return '<article class="tile" id="t-' + a.id + '">' +
+    '<div class="th">' + sym(a.kind, a.opts) + '<div><div class="tt">' + esc(a.station || a.title) + '</div><div class="ts">' + esc(a.sub) + '</div></div>' +
+    '<div class="tg">' + (a.isNew ? '<span class="tag new">NEW</span>' : '') + (showLines ? a.lines.map(function (k) { return badge(k); }).join('') : '') + '</div></div>' +
+    '<dl class="rows">' +
+    row('Scheduled?', '<span class="sq" style="background:' + (a.sched ? INK : '#c8102e') + '"></span>' + (a.sched ? 'Yes' : 'No')) +
+    row('Why', why(a.why) + esc(a.whyTxt || WHY[a.why].label)) +
+    row(a.wait ? 'Starts' : 'Since', since) + row('Until', until) + (a.use ? row('Use', esc(a.use)) : '') + '</dl>' +
+    '<div class="tf"><span class="stat">' + (a.wait ? '<i class="wait"></i>' + a.startTxt : '<i></i>Active As Of ' + CHECKED) + '</span>' +
+    '<button class="dbtn" type="button">Details' + CHEV + '</button></div>' +
+    '<div class="from"><span class="k">From SEPTA</span><p><b>' + esc(a.head) + (/\.$/.test(a.head) ? '' : '.') + '</b> ' + esc(a.words) + '</p></div></article>';
+}
+
+// ---- A line: whole-line status first, then where on the line, then the station alerts ----
+function parts(key) {
+  var hit = {};
+  var stn = ALERTS.filter(function (a) { return a.station && a.lines[0] === key; });
+  stn.forEach(function (a) { (a.stations || [a.station]).forEach(function (s, i) { hit[s] = { a: a, i: i }; }); });
+  return { whole: ALERTS.filter(function (a) { return a.whole && !a.upcoming && a.lines.indexOf(key) >= 0; }), stn: stn, hit: hit, n: Object.keys(hit).length };
+}
+function lineBlock(key) {
+  var L = LINES[key], n = L.stops.length, p = parts(key), hit = p.hit, warn = p.whole.length > 0;
+
+  var head = '<div class="phead" style="background:' + L.hex + '"><h2>' + badge(key, true) + L.name + '</h2><div class="hfacts">' +
+    '<div><b>Departures</b><span>' + L.dep + '</span></div><div><b>Scheduled</b><span>' + L.sched + '</span></div>' +
+    '<div><b>Next Train</b><span>Needs Tracking</span></div></div></div>';
+
+  var g = warn
+    ? '<div class="global warn"><div class="gbar">' + sym('wait') + '<div class="gt">Whole Line: ' + esc(p.whole[0].title) + '</div></div><div class="tiles">' + p.whole.map(function (a) { return tile(a); }).join('') + '</div></div>'
+    : '<div class="global ok"><div class="gbar">' + sym('', { state: 'cleared' }) + '<div class="gt">Whole Line: Regular Service</div></div></div>';
+
+  // The line, with a mark and a label only at stations that have an alert
+  var W = 1000, x0 = 94, x1 = W - 106, y = 100, X = function (i) { return x0 + (x1 - x0) * i / (n - 1); };
+  var top = p.stn.some(function (a) { return a.pos === 'up2'; }) ? 0 : 38;
+  var s = '<svg viewBox="0 ' + top + ' ' + W + ' ' + (168 - top) + '" role="img" aria-label="' + L.name + ', stations with alerts">';
+  if (warn) s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y + '" stroke="#FFC107" stroke-width="22" stroke-linecap="round"/>';
+  s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y + '" stroke="' + L.hex + '" stroke-width="9" stroke-linecap="round"/>';
+  s += '<text x="' + (x0 - 16) + '" y="' + (y + 5) + '" text-anchor="end" font-size="14.6" font-weight="700" fill="' + INK + '">' + esc(L.west) + '</text>';
+  s += '<text x="' + (x1 + 16) + '" y="' + (y + 5) + '" font-size="14.6" font-weight="700" fill="' + INK + '">' + esc(L.east) + '</text>';
+  var marks = '';
+  L.stops.forEach(function (name, i) {
+    var h = hit[name], x = X(i);
+    if (!h) { s += '<circle cx="' + x + '" cy="' + y + '" r="5" fill="#fff" stroke="' + INK + '" stroke-width="2"/>'; return; }
+    var a = h.a, pos = h.i ? a.pos2 : a.pos, up = pos !== 'down', far = pos === 'up2', ty = up ? (far ? 15 : 55) : 142;
+    var tx = x, anchor = 'middle';
+    marks += '<line x1="' + x + '" y1="' + (up ? ty + 22 : y + 14) + '" x2="' + x + '" y2="' + (up ? y - 14 : ty - 14) + '" stroke="' + INK + '" stroke-width="1.4"/>';
+    marks += '<g transform="translate(' + x + ' ' + y + ')">' + glyph(a.kind, a.opts) + '</g>';
+    marks += '<text x="' + tx + '" y="' + ty + '" text-anchor="' + anchor + '" font-size="14.6" font-weight="700" fill="' + INK + '">' + esc(name) + '</text>';
+    marks += '<text x="' + tx + '" y="' + (ty + 17) + '" text-anchor="' + anchor + '" font-size="13.6" fill="' + INK + '">' + esc(a.short) + '</text>';
+  });
+  s += marks + '</svg>';
+  var strip = '<div class="strip">' + s + '</div>';
+
+  // Phone: the same line, top to bottom
+  var v = '<ol class="vline' + (warn ? ' warn' : '') + '" style="--c:' + L.hex + '">', run = 0;
+  L.stops.forEach(function (name, i) {
+    var h = hit[name], end = i === 0 || i === n - 1;
+    if (!h && !end) { run++; return; }
+    if (run) { v += '<li class="gap"><i></i><span>' + run + (run === 1 ? ' Station' : ' Stations') + ': No Alerts</span></li>'; run = 0; }
+    v += h ? '<li>' + vsym(h.a.kind, h.a.opts) + '<b>' + esc(name) + '</b><span>' + esc(h.a.short) + '</span></li>' : '<li><i></i><b>' + esc(name) + '</b></li>';
+  });
+  v += '</ol>';
+
+  var sec = '<details class="sec" id="sec-' + key + '"><summary><span>Station Alerts: ' + p.n + ' of ' + L.total + '</span>' +
+    '<span class="tog"><span class="s">Show</span><span class="h">Hide</span>' + CHEV + '</span></summary><div class="tiles">' + p.stn.map(function (a) { return tile(a); }).join('') + '</div></details>';
+
+  return '<section class="panel" id="line-' + key + '">' + head + g + strip + v + sec + '</section>';
+}
+document.getElementById('lines').innerHTML = lineBlock('L') + lineBlock('B');
+
+// ---- At a glance, in the title band: one tile per line ----
+document.getElementById('glance').innerHTML = ['L', 'B'].map(function (key) {
+  var L = LINES[key], p = parts(key), warn = p.whole.length > 0;
+  return '<a class="gz ' + (warn ? 'warn' : 'ok') + '" href="#line-' + key + '">' + badge(key) +
+    '<span><b>' + L.name + '</b><span class="hd">' + (warn ? esc(p.whole[0].title) : 'Regular Service') + '</span>' +
+    '<span class="sb">' + L.sum + '</span><span class="sb">Station Alerts: ' + p.n + ' of ' + L.total + '</span></span>' +
+    '<span class="go">See Line' + CHEV.replace('<svg', '<svg style="transform:rotate(-90deg)"') + '</span></a>'; }).join('');
+
+// ---- Later today and coming up: the same tile ----
+document.getElementById('later').innerHTML = ALERTS.filter(function (a) { return a.wait; }).map(function (a) { return tile(a, true); }).join('');
+
+// ---- Cleared today ----
+document.getElementById('cleared').innerHTML = CLEARED.length ? CLEARED.map(function (c) {
+  return '<div class="one">' + sym('', { state: 'cleared' }) + '<span>' + esc(c.text) + ' (Cleared ' + c.at + ')</span></div>'; }).join('')
+  : '<div class="one">' + sym('', { state: 'cleared' }) + '<span>None Since ' + PREV + '</span></div>';
+
+// ---- Key ----
+document.getElementById('key').innerHTML =
+  '<div class="kh">What Changed</div><div class="kg">' + Object.keys(KIND).map(function (id) { return '<span>' + sym(id) + KIND[id].label + '</span>'; }).join('') + '</div>' +
+  '<div class="kh">Marks</div><div class="kg five"><span>' + sym('closed', { arrow: 'r' }) + 'One Direction</span><span>' + sym('closed', { clock: true }) + 'Certain Hours</span><span>' + sym('closed', { state: 'upcoming' }) + 'Upcoming</span><span>' + sym('', { state: 'cleared' }) + 'Cleared</span>' +
+  '<span><svg viewBox="-25 -19 50 38" aria-hidden="true"><line x1="-15" x2="15" stroke="#FFC107" stroke-width="20" stroke-linecap="round"/><line x1="-15" x2="15" stroke="#0097D6" stroke-width="8" stroke-linecap="round"/></svg>Whole Line</span></div>' +
+  '<div class="kh">Why</div><div class="kg why">' + Object.keys(WHY).map(function (id) { return '<span>' + why(id) + WHY[id].label + '</span>'; }).join('') + '</div>';
+
+// ---- Opening and closing ----
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('.dbtn'); if (b) b.closest('.tile').classList.toggle('on');
+});
+(function () {
+  var m = /show=(\w+)/.exec(location.hash), o = /open=(\d+)/.exec(location.hash);
+  if (m) m[1].split('').forEach(function (k) { var d = document.getElementById('sec-' + k); if (d) d.open = true; });
+  if (o) { var r = document.getElementById('t-' + o[1]); if (r) { r.classList.add('on'); var d = r.closest('details'); if (d) d.open = true; } }
+})();
+// SEPTA's own sentences are the only text that wraps. No such line ends on one or two stray words.
+document.querySelectorAll('.from p, footer div').forEach(function (el) {
+  var n = el.lastChild; if (!n || n.nodeType !== 3) return;
+  var t = n.nodeValue.replace(/\s+$/, ''), k;
+  if (t.split(' ').length < 6) return;
+  for (var j = 0; j < 2; j++) { k = t.lastIndexOf(' '); if (k < 0) break; t = t.slice(0, k) + ' ' + t.slice(k + 1); }
+  n.nodeValue = t;
+});
+// Figure for a document (add #fig): the title band and the two line panels only.
+if (/fig/.test(location.hash)) { document.querySelectorAll('.in > section.panel, footer').forEach(function (el) { el.style.display = 'none'; }); document.body.style.paddingBottom = '16px'; }
+// Check (add #audit): every one-line label and value must sit inside its box.
+if (/audit/.test(location.hash)) window.addEventListener('load', function () { setTimeout(function () {
+  var bad = [], n = 0;
+  document.querySelectorAll('h1, h2, button, summary > span, .k, .v, .tt, .ts, .stat, .gz b, .gz .hd, .gz .sb, .hfacts div, .gt, .kg span, .kh, .end, .lv, .one span, .vline b, .vline span, .tg').forEach(function (el) {
+    if (!el.offsetParent) return; n++;
+    var box = el.closest('.tile, .gz, .phead, .gbar, summary, .strip, .vline, .kg, .one, .band .in'); if (!box) return;
+    var r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), cs = getComputedStyle(box);
+    var rr = document.createRange(); rr.selectNodeContents(el); var t = rr.getBoundingClientRect();
+    var right = Math.max(r.right, t.right), lim = b.right - parseFloat(cs.paddingRight);
+    if (right > lim + 0.5) bad.push('OVER ' + Math.round(right - lim) + 'px: ' + el.className + ' ' + el.textContent.trim().slice(0, 50));
+    if (r.height > parseFloat(getComputedStyle(el).fontSize) * 2.6) bad.push('TALL: ' + el.textContent.trim().slice(0, 50));
+  });
+  document.querySelectorAll('.tile, .gz').forEach(function (el) {
+    var r = el.getBoundingClientRect(), b = el.parentNode.getBoundingClientRect(); n++;
+    if (r.right > b.right + 0.5 || r.right > innerWidth) bad.push('WIDE TILE: ' + el.textContent.trim().slice(0, 40));
+  });
+  var pre = document.createElement('pre'); pre.id = 'audit';
+  pre.textContent = 'AUDIT ' + innerWidth + 'px, ' + n + ' checked, ' + bad.length + ' bad\n' + bad.join('\n');
+  document.body.insertBefore(pre, document.body.firstChild);
+}, 300); });
+</script>
+</body>
+</html>
